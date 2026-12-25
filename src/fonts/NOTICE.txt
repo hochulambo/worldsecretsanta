@@ -1,0 +1,7 @@
+Share-image fonts in this folder are licensed under the SIL Open Font License 1.1.
+
+- Noto Sans Bold: Noto project, covers Latin and Cyrillic.
+- Noto Sans Devanagari Bold: Noto project.
+- Noto Sans SC Regular: Noto CJK project, Simplified Chinese subset.
+
+The license text is in OFL.txt.

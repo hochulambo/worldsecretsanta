@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="World Secret Santa" viewBox="-20 -8 560 584" width="512" height="512">
+  <title>World Secret Santa</title>
+  <g>
+<ellipse cx="78" cy="300" rx="44" ry="54" fill="#f4b183" stroke="#1e272e" stroke-width="16"/>
+  <ellipse cx="442" cy="300" rx="44" ry="54" fill="#f4b183" stroke="#1e272e" stroke-width="16"/>
+  <ellipse cx="260" cy="308" rx="178" ry="168" fill="#f6c39a" stroke="#1e272e" stroke-width="18"/>
+  <path d="M86 236 C70 148, 138 48, 248 36 C324 28, 368 78, 380 128 C428 70, 490 102, 492 158 C494 196, 456 222, 418 204 C358 172, 292 182, 236 198 C164 218, 116 234, 86 236 Z" fill="#ff2a3b" stroke="#1e272e" stroke-width="18" stroke-linejoin="round"/>
+  <circle cx="478" cy="172" r="44" fill="#ffffff" stroke="#1e272e" stroke-width="16"/>
+  <path d="M74 228 C136 190, 208 178, 268 184 C348 176, 412 196, 450 230 C416 274, 344 290, 268 286 C180 290, 108 270, 74 228 Z" fill="#ffffff" stroke="#1e272e" stroke-width="16" stroke-linejoin="round"/>
+  <path d="M128 268 C158 236, 214 238, 236 272" fill="none" stroke="#1e272e" stroke-width="12" stroke-linecap="round"/>
+  <path d="M286 268 C314 232, 372 230, 400 266" fill="none" stroke="#1e272e" stroke-width="12" stroke-linecap="round"/>
+  <ellipse cx="188" cy="318" rx="62" ry="70" fill="#ffffff" stroke="#1e272e" stroke-width="14"/>
+  <ellipse cx="334" cy="312" rx="62" ry="70" fill="#ffffff" stroke="#1e272e" stroke-width="14"/>
+  <circle cx="204" cy="332" r="20" fill="#1e272e"/>
+  <circle cx="322" cy="318" r="20" fill="#1e272e"/>
+  <circle cx="212" cy="322" r="7" fill="#ffffff"/>
+  <circle cx="330" cy="308" r="7" fill="#ffffff"/>
+  <circle cx="128" cy="372" r="18" fill="#ff8aa0"/>
+  <circle cx="396" cy="366" r="18" fill="#ff8aa0"/>
+  <ellipse cx="262" cy="368" rx="24" ry="18" fill="#ff6b7a" stroke="#1e272e" stroke-width="8"/>
+  <path d="M92 372 C74 478, 154 542, 260 548 C368 542, 448 478, 430 372 C396 424, 332 454, 260 456 C188 454, 124 424, 92 372 Z" fill="#ffffff" stroke="#1e272e" stroke-width="16" stroke-linejoin="round"/>
+  <path d="M168 396 C196 478, 328 478, 356 396 C322 430, 202 430, 168 396 Z" fill="#1e272e"/>
+  <rect x="214" y="406" width="30" height="34" rx="6" fill="#ffffff"/>
+  <rect x="276" y="406" width="30" height="34" rx="6" fill="#ffffff"/>
+  <ellipse cx="262" cy="452" rx="30" ry="16" fill="#ff2a3b"/>
+  </g>
+</svg>
