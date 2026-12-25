@@ -13,7 +13,9 @@ import { sql, withTransaction, type QueryFn } from "./db";
 import { randomId } from "./ids";
 import { tgbClient } from "./tgb";
 import { tgbCredentialsPresent } from "./config";
+import { chainClient } from "./chain";
 import { paymentLandedDuringIntent } from "./payment";
+import { projectFeeCanLand, projectFeeEnabled, quoteProjectFee } from "./project-fee";
 import { quoteTip, tipWalletForGift, type TipChoice } from "./tips";
 
 export type WishRow = {
@@ -161,7 +163,15 @@ export async function stats() {
     giftedLamports: n(funded[0]?.sum),
     charityLamports: n(charity[0]?.sum),
     freeWishesLeft: await freeWishesLeft(),
+    projectFeeLamports: await projectFeeCollectedLamports(),
   };
+}
+
+export async function projectFeeCollectedLamports(): Promise<number> {
+  const rows = await sql<{ sum: string | number | null }>(
+    "select coalesce(sum(amount_lamports),0) as sum from project_fees",
+  );
+  return n(rows[0]?.sum);
 }
 
 export async function grantedCountries(): Promise<string[]> {
@@ -435,6 +445,9 @@ export async function createGiftIntent(input: {
       wishId: string;
       tipLamports: number;
       tipRecipient: string | null;
+      feeLamports: number;
+      feeRecipient: string | null;
+      feePercent: number;
     }
   | { error: string; status: number }
 > {
@@ -456,7 +469,16 @@ export async function createGiftIntent(input: {
         status: 400,
       };
     }
-    const tipWallet = tipWalletForGift({ giver: input.giverWallet, recipient: wish.wallet });
+    const fee = await quoteProjectFee({
+      giftLamports: input.amountLamports,
+      giver: input.giverWallet,
+      recipient: wish.wallet,
+      charity: false,
+    });
+    const tipsAllowed = !projectFeeEnabled();
+    const tipWallet = tipsAllowed
+      ? tipWalletForGift({ giver: input.giverWallet, recipient: wish.wallet })
+      : null;
     const quoted = quoteTip({
       giftLamports: input.amountLamports,
       choice: tipWallet ? (input.tipChoice ?? "none") : "none",
@@ -467,8 +489,8 @@ export async function createGiftIntent(input: {
     const intentId = randomId("gift");
     const memo = giftMemo(wish.id, intentId);
     await sql(
-      `insert into gift_intents (id, wish_id, giver_wallet, amount_lamports, recipient, memo, giver_country, expires_at, tip_lamports, tip_recipient)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      `insert into gift_intents (id, wish_id, giver_wallet, amount_lamports, recipient, memo, giver_country, expires_at, tip_lamports, tip_recipient, fee_lamports, fee_recipient)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
       [
         intentId,
         wish.id,
@@ -480,6 +502,8 @@ export async function createGiftIntent(input: {
         new Date(Date.now() + 30 * 60 * 1000).toISOString(),
         quoted.tipLamports,
         quoted.tipRecipient,
+        fee.feeLamports,
+        fee.feeRecipient,
       ],
     );
     return {
@@ -490,6 +514,9 @@ export async function createGiftIntent(input: {
       wishId: wish.id,
       tipLamports: quoted.tipLamports,
       tipRecipient: quoted.tipRecipient,
+      feeLamports: fee.feeLamports,
+      feeRecipient: fee.feeRecipient,
+      feePercent: fee.feePercent,
     };
   }
 
@@ -545,7 +572,92 @@ export async function createGiftIntent(input: {
     wishId: wish.id,
     tipLamports: 0,
     tipRecipient: null,
+    feeLamports: 0,
+    feeRecipient: null,
+    feePercent: 0,
   };
+}
+
+/**
+ * Record the blockhash the server will accept for this intent. The stored height
+ * only moves forward, so an older payment cannot be treated as expired early.
+ */
+export async function prepareIntentSend(intentId: string, giverWallet: string): Promise<
+  | { blockhash: string; lastValidBlockHeight: number }
+  | { error: string; status: number }
+> {
+  const intents = await sql<{
+    id: string;
+    giver_wallet: string;
+    used_at: string | Date | null;
+  }>(
+    "select id, giver_wallet, used_at from gift_intents where id = $1",
+    [intentId],
+  );
+  const intent = intents[0];
+  if (!intent) return { error: "Gift intent not found.", status: 404 };
+  if (intent.giver_wallet !== giverWallet) {
+    return { error: "This gift belongs to another wallet.", status: 403 };
+  }
+  if (intent.used_at) return { error: "This gift was already recorded.", status: 409 };
+
+  let latest: { blockhash: string; lastValidBlockHeight: number };
+  try {
+    latest = await chainClient().getLatestBlockhash();
+  } catch {
+    return { error: "Could not prepare this gift.", status: 503 };
+  }
+  if (!latest.blockhash || !Number.isFinite(latest.lastValidBlockHeight) || latest.lastValidBlockHeight <= 0) {
+    return { error: "Could not prepare this gift.", status: 503 };
+  }
+
+  const updated = await sql<{ id: string }>(
+    `update gift_intents
+        set last_valid_block_height = greatest(coalesce(last_valid_block_height, 0), $3::bigint),
+            recent_blockhash = case
+              when $3::bigint >= coalesce(last_valid_block_height, 0) then $2
+              else recent_blockhash
+            end,
+            send_prepared_at = coalesce(send_prepared_at, now())
+      where id = $1 and used_at is null
+      returning id`,
+    [intentId, latest.blockhash, latest.lastValidBlockHeight],
+  );
+  if (!updated[0]) return { error: "Could not prepare this gift.", status: 409 };
+  return { blockhash: latest.blockhash, lastValidBlockHeight: latest.lastValidBlockHeight };
+}
+
+/** Drop a stored fee only when it can no longer land, so the gift itself can still be sent. */
+export async function refreshIntentFee(intentId: string, giverWallet: string): Promise<
+  | { feeLamports: number; feeRecipient: string | null }
+  | { error: string; status: number }
+> {
+  const intents = await sql<{
+    id: string;
+    giver_wallet: string;
+    used_at: string | Date | null;
+    fee_lamports: string | number | null;
+    fee_recipient: string | null;
+  }>("select id, giver_wallet, used_at, fee_lamports, fee_recipient from gift_intents where id = $1", [
+    intentId,
+  ]);
+  const intent = intents[0];
+  if (!intent) return { error: "Gift intent not found.", status: 404 };
+  if (intent.giver_wallet !== giverWallet) {
+    return { error: "This gift belongs to another wallet.", status: 403 };
+  }
+  const feeLamports = n(intent.fee_lamports);
+  if (intent.used_at || feeLamports <= 0 || !intent.fee_recipient) {
+    return { feeLamports: intent.used_at ? feeLamports : 0, feeRecipient: intent.used_at ? intent.fee_recipient : null };
+  }
+  if (await projectFeeCanLand(intent.fee_recipient, feeLamports)) {
+    return { feeLamports, feeRecipient: intent.fee_recipient };
+  }
+  await sql(
+    "update gift_intents set fee_lamports = 0, fee_recipient = null where id = $1 and used_at is null",
+    [intentId],
+  );
+  return { feeLamports: 0, feeRecipient: null };
 }
 
 export async function applyVerifiedGift(input: {
@@ -553,6 +665,8 @@ export async function applyVerifiedGift(input: {
   giverWallet: string;
   signature: string;
   blockTime?: number | null;
+  /** Record the stored project fee only after that transfer was verified on chain. */
+  recordFee?: boolean;
 }): Promise<{ error: string; status: number } | { wish: ReturnType<typeof publicWish>; creditUnlocked: boolean }> {
   return withTransaction(async (query) => {
     const intents = await query<{
@@ -568,6 +682,8 @@ export async function applyVerifiedGift(input: {
       used_at: string | Date | null;
       tip_lamports: string | number | null;
       tip_recipient: string | null;
+      fee_lamports: string | number | null;
+      fee_recipient: string | null;
     }>("select * from gift_intents where id = $1", [input.intentId]);
     const intent = intents[0];
     if (!intent) return { error: "Gift intent not found.", status: 404 };
@@ -635,6 +751,14 @@ export async function applyVerifiedGift(input: {
         `insert into tips (id, gift_signature, giver_wallet, recipient, amount_lamports)
          values ($1,$2,$3,$4,$5)`,
         [randomId("tip"), input.signature, input.giverWallet, intent.tip_recipient, tipLamports],
+      );
+    }
+    const feeLamports = n(intent.fee_lamports);
+    if (input.recordFee && feeLamports > 0 && intent.fee_recipient) {
+      await query(
+        `insert into project_fees (id, gift_signature, giver_wallet, recipient, amount_lamports)
+         values ($1,$2,$3,$4,$5)`,
+        [randomId("fee"), input.signature, input.giverWallet, intent.fee_recipient, feeLamports],
       );
     }
 

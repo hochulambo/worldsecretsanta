@@ -11,6 +11,7 @@ export const zhCN: Record<MessageKey, string> = {
   "nav.niceList": "乖孩子名单",
   "nav.language": "语言",
   "nav.home": "World Secret Santa",
+  "nav.xAccount": "World Secret Santa 的 X 账号，@wsecretsanta",
 
   "wallet.change": "更换钱包",
   "wallet.connecting": "连接中…",
@@ -29,6 +30,8 @@ export const zhCN: Record<MessageKey, string> = {
 
   "footer.rules":
     "愿望未经核实。礼物完全自愿，由钱包直接转到钱包。没有强制手续费。收款人拿到全部礼物。个人礼物上的可选小费付给本站创建者，不是慈善捐款。World Secret Santa 从不保管资金。慈善条目相互独立，不代表任何背书。",
+  "footer.rulesFee":
+    "愿望未经核实。礼物完全自愿，由钱包直接转到钱包。个人礼物会在礼物之外另加 {percent}% 的项目费用，由送礼人支付。收款人拿到全部礼物。这笔费用用于支持本项目，并在项目代币出现后由站长亲手回购。费用不是慈善捐款。慈善捐款从不收取费用。World Secret Santa 从不保管资金。慈善条目相互独立，不代表任何背书。",
 
   "preview.local": "仅为本地预览数据。这些信不是真实愿望。",
   "preview.network": "此预览运行在 {network}。这里不会动用真实资金。",
@@ -243,6 +246,8 @@ export const zhCN: Record<MessageKey, string> = {
   "wish.from": "来自 {name}",
   "wish.fromIn": "来自{country}的 {name}",
   "wish.safety": "愿望未经核实。礼物完全自愿。收款人是许愿者的钱包，并收到全部礼物。没有强制手续费。",
+  "wish.safetyFee":
+    "愿望未经核实。礼物完全自愿。收款人是许愿者的钱包，并收到全部礼物。送礼人还要在礼物之外支付 {percent}% 的项目费用。这笔费用用于支持本项目，并在项目代币出现后由站长亲手回购。它不是慈善捐款。",
   "wish.report": "举报这个愿望",
   "wish.reportWhy": "有什么问题？",
   "wish.reportSend": "发送举报",
@@ -278,6 +283,7 @@ export const zhCN: Record<MessageKey, string> = {
   "gift.failed": "送礼失败。",
   "gift.waiting": "付款已发出。正在核对网络和服务器…",
   "gift.stillChecking": "付款已发出，仍在核对。",
+  "gift.walletCancelled": "你在钱包里取消了。什么都没有发出。",
   "gift.lookingUp": "正在网络上查找这笔付款。请不要再次发送。",
   "gift.signature": "签名：{signature}",
   "gift.checkAgain": "再次核对",
@@ -294,7 +300,12 @@ export const zhCN: Record<MessageKey, string> = {
   "gift.lineTipWallet": "小费钱包：{wallet}",
   "gift.lineTotal": "合计：{amount} SOL",
   "gift.lineNoTip": "小费：无。合计：{amount} SOL",
+  "gift.lineFee": "项目费用（{percent}%）：{amount} SOL",
+  "gift.feeNote":
+    "{percent}% 的项目费用加在礼物之外，由送礼人支付。收款人拿到全部礼物。这笔费用用于支持本项目，并在项目代币出现后由站长亲手回购。它不是慈善捐款。网络手续费另计。",
+  "gift.charityNoFee": "慈善捐款从不收取项目费用。",
   "gift.irreversible": "没有强制手续费。收款人拿到全部礼物。这笔转账无法撤销。本站从不保管这些资金。",
+  "gift.irreversibleFee": "收款人拿到全部礼物。这笔转账无法撤销。本站从不保管这些资金。",
   "gift.sending": "发送中…",
   "gift.signSend": "签名并发送",
   "gift.back": "返回",
@@ -309,6 +320,14 @@ export const zhCN: Record<MessageKey, string> = {
   "granted.safety": "礼物已在链上核实。愿望未经核实，礼物完全自愿。",
   "granted.countryNote": "只有送礼人选择公开时，才会显示国家。",
   "granted.shareX": "分享到 X",
+
+  "fee.counterKicker": "已收取的项目费用",
+  "fee.counterAmount": "{amount} SOL",
+  "fee.counterPurpose":
+    "这些已核实的费用用于支持本项目，并在项目代币出现后由站长亲手回购。这不是慈善捐款。",
+  "fee.counterPurposeShort": "用于支持本项目，并在代币出现后由站长亲手回购。不是慈善捐款。",
+  "fee.counterWallet": "项目钱包 {wallet}",
+  "fee.counterSolscan": "在 Solscan 查看完整地址",
   "granted.imageAlt": "一个滑稽的圣诞老人从打开的礼物里探出头",
   "granted.badge": "乖孩子名单",
   "granted.verifiedBadge": "礼物已核实",
@@ -377,6 +396,9 @@ export const zhCN: Record<MessageKey, string> = {
   "error.txMemo": "交易没有关联到这个愿望。",
   "error.tipRecipient": "小费收款方与工坊钱包不一致。",
   "error.tipAmount": "小费金额与这份礼物不一致。",
+  "error.feeMissing": "这份礼物缺少项目费用转账。",
+  "error.feeAmount": "项目费用金额与这份礼物不一致。",
+  "error.feeIncomplete": "项目费用信息不完整。",
   "error.tipCustom": "请输入自定义小费的 SOL 金额，或选择不给小费。",
   "error.tipMin": "小费至少 {min} SOL，转账才能完成。请选择不给小费，或给更多。",
   "error.tipMax": "小费最多 {max} SOL。",

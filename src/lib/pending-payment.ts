@@ -7,13 +7,17 @@ export type PendingPayment = {
   memo: string;
   tipLamports: number;
   tipRecipient: string | null;
+  feeLamports: number;
+  feeRecipient: string | null;
+  feePercent: number;
   lastValidBlockHeight: number | null;
   startedAt: number;
 };
 
-const KEY = "wss_pending_gift";
+const KEY = "wss_pending_gifts";
+const LEGACY_KEY = "wss_pending_gift";
 
-let memoryPending: PendingPayment | null = null;
+let memoryPending = new Map<string, PendingPayment>();
 
 function storage(): Storage | null {
   try {
@@ -27,57 +31,130 @@ function storage(): Storage | null {
   }
 }
 
-function parsePending(raw: string | null): PendingPayment | null {
+function parsePending(value: unknown): PendingPayment | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Partial<PendingPayment>;
+  if (typeof row.wishId !== "string" || typeof row.intentId !== "string") return null;
+  if (typeof row.recipient !== "string" || typeof row.memo !== "string") return null;
+  if (typeof row.lamports !== "number") return null;
+  return {
+    wishId: row.wishId,
+    intentId: row.intentId,
+    signature: typeof row.signature === "string" ? row.signature : null,
+    recipient: row.recipient,
+    lamports: row.lamports,
+    memo: row.memo,
+    tipLamports: typeof row.tipLamports === "number" ? row.tipLamports : 0,
+    tipRecipient: typeof row.tipRecipient === "string" ? row.tipRecipient : null,
+    feeLamports: typeof row.feeLamports === "number" ? row.feeLamports : 0,
+    feeRecipient: typeof row.feeRecipient === "string" ? row.feeRecipient : null,
+    feePercent: typeof row.feePercent === "number" ? row.feePercent : 0,
+    lastValidBlockHeight:
+      typeof row.lastValidBlockHeight === "number" ? row.lastValidBlockHeight : null,
+    startedAt: typeof row.startedAt === "number" ? row.startedAt : Date.now(),
+  };
+}
+
+function readStore(store: Storage): Map<string, PendingPayment> {
+  const next = new Map<string, PendingPayment>();
+  const raw = store.getItem(KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      const rows = Array.isArray(parsed)
+        ? parsed
+        : parsed && typeof parsed === "object"
+          ? Object.values(parsed as Record<string, unknown>)
+          : [];
+      for (const row of rows) {
+        const pending = parsePending(row);
+        if (pending) next.set(pending.intentId, pending);
+      }
+    } catch {
+      // Fall through and still try the old single-payment key.
+    }
+  }
+  const legacy = parsePending(safeJson(store.getItem(LEGACY_KEY)));
+  if (legacy && !next.has(legacy.intentId)) next.set(legacy.intentId, legacy);
+  if (legacy) {
+    writeStore(store, next);
+    try {
+      store.removeItem(LEGACY_KEY);
+    } catch {
+      // The migrated copy is already stored under the new key.
+    }
+  }
+  return next;
+}
+
+function safeJson(raw: string | null): unknown {
   if (!raw) return null;
   try {
-    const value = JSON.parse(raw) as Partial<PendingPayment>;
-    if (!value || typeof value.wishId !== "string" || typeof value.intentId !== "string") return null;
-    if (typeof value.recipient !== "string" || typeof value.memo !== "string") return null;
-    if (typeof value.lamports !== "number") return null;
-    return {
-      wishId: value.wishId,
-      intentId: value.intentId,
-      signature: typeof value.signature === "string" ? value.signature : null,
-      recipient: value.recipient,
-      lamports: value.lamports,
-      memo: value.memo,
-      tipLamports: typeof value.tipLamports === "number" ? value.tipLamports : 0,
-      tipRecipient: typeof value.tipRecipient === "string" ? value.tipRecipient : null,
-      lastValidBlockHeight:
-        typeof value.lastValidBlockHeight === "number" ? value.lastValidBlockHeight : null,
-      startedAt: typeof value.startedAt === "number" ? value.startedAt : Date.now(),
-    };
+    return JSON.parse(raw) as unknown;
   } catch {
     return null;
   }
 }
 
-export function readPendingPayment(): PendingPayment | null {
+function writeStore(store: Storage, payments: Map<string, PendingPayment>): void {
+  const payload: Record<string, PendingPayment> = {};
+  for (const [intentId, payment] of payments) payload[intentId] = payment;
+  store.setItem(KEY, JSON.stringify(payload));
+}
+
+function loadAll(): Map<string, PendingPayment> {
   const store = storage();
-  if (!store) return memoryPending;
-  return parsePending(store.getItem(KEY)) ?? memoryPending;
+  if (!store) return new Map(memoryPending);
+  const loaded = readStore(store);
+  memoryPending = new Map(loaded);
+  return loaded;
+}
+
+function saveAll(payments: Map<string, PendingPayment>): void {
+  memoryPending = new Map(payments);
+  const store = storage();
+  if (!store) return;
+  try {
+    writeStore(store, payments);
+  } catch {
+    // Memory still holds the pending payments if storage rejects the write.
+  }
+}
+
+export function readPendingPayments(): PendingPayment[] {
+  return [...loadAll().values()].sort((a, b) => b.startedAt - a.startedAt);
+}
+
+export function readPendingPayment(intentId?: string): PendingPayment | null {
+  const payments = loadAll();
+  if (intentId) return payments.get(intentId) ?? null;
+  return readPendingPayments()[0] ?? null;
+}
+
+export function readPendingPaymentForWish(wishId: string): PendingPayment | null {
+  return readPendingPayments().find((payment) => payment.wishId === wishId) ?? null;
 }
 
 export function writePendingPayment(value: PendingPayment): void {
-  memoryPending = value;
-  const store = storage();
-  if (!store) return;
-  try {
-    store.setItem(KEY, JSON.stringify(value));
-  } catch {
-    // Memory still holds the pending payment if storage rejects the write.
-  }
+  const payments = loadAll();
+  payments.set(value.intentId, value);
+  saveAll(payments);
 }
 
 export function clearPendingPayment(intentId?: string): void {
-  const current = readPendingPayment();
-  if (intentId && current && current.intentId !== intentId) return;
-  memoryPending = null;
-  const store = storage();
-  if (!store) return;
-  try {
-    store.removeItem(KEY);
-  } catch {
-    // Ignore storage failures after the in-memory copy is cleared.
+  if (!intentId) {
+    memoryPending = new Map();
+    const store = storage();
+    if (!store) return;
+    try {
+      store.removeItem(KEY);
+      store.removeItem(LEGACY_KEY);
+    } catch {
+      // Ignore storage failures after the in-memory copy is cleared.
+    }
+    return;
   }
+  const payments = loadAll();
+  payments.delete(intentId);
+  saveAll(payments);
 }

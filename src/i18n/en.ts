@@ -11,6 +11,7 @@ export const en = {
   "nav.niceList": "Nice List",
   "nav.language": "Language",
   "nav.home": "World Secret Santa",
+  "nav.xAccount": "World Secret Santa on X, @wsecretsanta",
 
   "wallet.change": "Change wallet",
   "wallet.connecting": "Connecting…",
@@ -29,6 +30,8 @@ export const en = {
 
   "footer.rules":
     "Wishes are not verified. Gifts are voluntary and go wallet to wallet. There is no mandatory fee. The recipient gets the whole gift. An optional tip on a personal gift goes to the site's creator and is not charity. World Secret Santa never holds funds. Charity listings are independent and do not imply endorsement.",
+  "footer.rulesFee":
+    "Wishes are not verified. Gifts are voluntary and go wallet to wallet. A personal gift adds a {percent}% project fee on top, paid by the giver. The recipient gets the whole gift. The fee supports the project and buying back the project's token once it exists. The owner does that buyback by hand. The fee is not a donation to charity. Charity donations never carry a fee. World Secret Santa never holds funds. Charity listings are independent and do not imply endorsement.",
 
   "preview.local": "Local preview data only. These letters are not live wishes.",
   "preview.network": "This preview is on {network}. No real funds move here.",
@@ -256,6 +259,8 @@ export const en = {
   "wish.fromIn": "From {name} in {country}",
   "wish.safety":
     "Wishes are not verified. Gifts are voluntary. The recipient is the wisher's wallet and receives the whole gift. There is no mandatory fee.",
+  "wish.safetyFee":
+    "Wishes are not verified. Gifts are voluntary. The recipient is the wisher's wallet and receives the whole gift. The giver also pays a {percent}% project fee on top. That fee supports the project and buying back the project's token once it exists. The owner does that buyback by hand. It is not a donation to charity.",
   "wish.report": "Report this wish",
   "wish.reportWhy": "What is wrong?",
   "wish.reportSend": "Send report",
@@ -294,6 +299,7 @@ export const en = {
   "gift.failed": "Gift failed.",
   "gift.waiting": "Payment sent. Checking the network and the server…",
   "gift.stillChecking": "Payment sent, still checking.",
+  "gift.walletCancelled": "You cancelled it in the wallet. Nothing was sent.",
   "gift.lookingUp": "Looking up this payment on the network. Do not send it again.",
   "gift.signature": "Signature: {signature}",
   "gift.checkAgain": "Check again",
@@ -310,8 +316,14 @@ export const en = {
   "gift.lineTipWallet": "Tip wallet: {wallet}",
   "gift.lineTotal": "Total: {amount} SOL",
   "gift.lineNoTip": "Tip: none. Total: {amount} SOL",
+  "gift.lineFee": "Project fee ({percent}%): {amount} SOL",
+  "gift.feeNote":
+    "The {percent}% project fee is added on top and paid by the giver. The recipient gets the whole gift. The fee supports the project and buying back the project's token once it exists. The owner does that buyback by hand. It is not a donation to charity. The network fee is extra.",
+  "gift.charityNoFee": "Charity donations never carry a project fee.",
   "gift.irreversible":
     "No mandatory fee. The recipient gets the whole gift. This transfer cannot be reversed. The site never holds these funds.",
+  "gift.irreversibleFee":
+    "The recipient gets the whole gift. This transfer cannot be reversed. The site never holds these funds.",
   "gift.sending": "Sending…",
   "gift.signSend": "Sign and send",
   "gift.back": "Go back",
@@ -326,6 +338,15 @@ export const en = {
   "granted.safety": "The gift was verified on chain. Wishes are not verified, and gifts are voluntary.",
   "granted.countryNote": "Country is shown only when the giver chose to share it.",
   "granted.shareX": "Share on X",
+
+  "fee.counterKicker": "Project fees collected",
+  "fee.counterAmount": "{amount} SOL",
+  "fee.counterPurpose":
+    "These verified fees support the project and buying back the project's token once it exists. The owner does that buyback by hand. This is not a donation to charity.",
+  "fee.counterPurposeShort":
+    "Supports the project and a hand buyback once the token exists. Not charity.",
+  "fee.counterWallet": "Project wallet {wallet}",
+  "fee.counterSolscan": "View the full address on Solscan",
   "granted.imageAlt": "A goofy Santa popping out of an opened present",
   "granted.badge": "NICE LIST",
   "granted.verifiedBadge": "Gift verified",
@@ -398,6 +419,9 @@ export const en = {
   "error.txMemo": "Transaction is not tied to this wish.",
   "error.tipRecipient": "Tip recipient does not match the workshop wallet.",
   "error.tipAmount": "Tip amount does not match this gift.",
+  "error.feeMissing": "Project fee transfer is missing from this gift.",
+  "error.feeAmount": "Project fee amount does not match this gift.",
+  "error.feeIncomplete": "Project fee details are incomplete.",
   "error.tipCustom": "Enter a custom tip in SOL, or choose no tip.",
   "error.tipMin": "A tip must be at least {min} SOL so the transfer can land. Choose no tip or a larger tip.",
   "error.tipMax": "A tip can be at most {max} SOL.",

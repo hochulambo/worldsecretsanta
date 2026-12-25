@@ -1,6 +1,6 @@
 import { chainClient } from "./chain";
 import { sql } from "./db";
-import { verifyPayment, verifyTip, type ChainTransaction } from "./payment";
+import { verifyPayment, verifyProjectFee, verifyTip, type ChainTransaction } from "./payment";
 import { applyVerifiedGift, getWish, publicWish, toysForTotsOnSiteEnabled } from "./wishes";
 import { MIN_GIFT_LAMPORTS, TOYS_FOR_TOTS_WISH_ID } from "./config";
 
@@ -16,6 +16,11 @@ export type GiftIntentRow = {
   expires_at: string | Date;
   tip_lamports: string | number | null;
   tip_recipient: string | null;
+  fee_lamports: string | number | null;
+  fee_recipient: string | null;
+  recent_blockhash?: string | null;
+  last_valid_block_height?: string | number | null;
+  send_prepared_at?: string | Date | null;
 };
 
 export type RecordGiftResult =
@@ -132,6 +137,19 @@ export async function verifyAndRecordGift(input: {
     };
   }
 
+  const feeLamports = Number(intent.fee_lamports ?? 0);
+  let recordFee = false;
+  if (feeLamports > 0 && intent.fee_recipient) {
+    const feeCheck = verifyProjectFee(tx, {
+      sender: giverWallet,
+      recipient: intent.fee_recipient,
+      lamports: feeLamports,
+    });
+    // A valid gift still counts when an older client omitted the fee. The counter
+    // includes a fee only after that transfer is verified on chain.
+    recordFee = feeCheck.ok;
+  }
+
   const tipLamports = Number(intent.tip_lamports ?? 0);
   if (tipLamports > 0) {
     if (!intent.tip_recipient) return { ok: false, error: "Tip details are incomplete.", status: 400 };
@@ -157,6 +175,7 @@ export async function verifyAndRecordGift(input: {
     giverWallet,
     signature,
     blockTime: tx.blockTime ?? null,
+    recordFee,
   });
   if ("error" in applied) {
     if (applied.error === "This gift was already recorded." || applied.error === "This transaction signature was already used.") {

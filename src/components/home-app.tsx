@@ -12,6 +12,7 @@ import { DeliveryMap } from "./delivery-map";
 import { LeaderboardBoards } from "./leaderboard-boards";
 import { formatCount } from "@/i18n/translate";
 import { useLocale } from "./locale-provider";
+import { ProjectFeeCounter } from "./project-fee-counter";
 import { SiteShell } from "./site-shell";
 import { type Me } from "./wallet-bar";
 import type { LeaderboardBoard, LeaderboardPeriod } from "@/lib/leaderboard";
@@ -36,6 +37,7 @@ type Stats = {
   grantedWishes: number;
   gifts: number;
   freeWishesLeft: number;
+  projectFeeLamports?: number;
 };
 
 type Config = {
@@ -44,6 +46,8 @@ type Config = {
   freeWishQuota: number;
   freeWishesLeft: number;
   toysForTotsEnabled: boolean;
+  feeEnabled?: boolean;
+  feeWallet?: string | null;
 };
 
 export function HomeApp({
@@ -219,6 +223,14 @@ export function HomeApp({
           {t("preview.network", { network: previewNetwork })}
         </p>
       )}
+
+      {config?.feeEnabled && config.feeWallet ? (
+        <ProjectFeeCounter
+          lamports={stats?.projectFeeLamports ?? 0}
+          wallet={config.feeWallet}
+          network={config.network ?? network}
+        />
+      ) : null}
 
       <section className="cartoon-hero">
         <div className="hero-stage">

@@ -77,14 +77,15 @@ Charity fundraisers are listed beside the open wishes.
 <!-- FEE:START -->
 ## 🪙 Project fee
 
-> 🚧 **Coming soon.** The project fee is being built and is not live yet.
+> ✅ **Live.** Personal gifts on [worldsecretsanta.xyz](https://worldsecretsanta.xyz) include a 5% project fee.
 
-- **5% on top, paid by the giver.** On a personal wish, the giver pays the gift plus a 5% fee.
+- **5% on top, paid by the giver.** On a personal wish, the giver pays the gift plus a 5% fee. For example, a 0.01 SOL gift costs the giver 0.0105 SOL.
 - **The recipient gets the whole gift.** The fee is added on top and is never taken out of the gift.
 - **Personal wishes only.** Donations to charities carry no fee.
-- **Where it goes.** The fee supports the project and, once a project token exists, buying back that token.
+- **Where it goes.** Fees go to the project wallet [`3SM6MHSWkE6i5kC7pUDioATmpeiRrzeYkHdfF2QbLRPp`](https://solscan.io/account/3SM6MHSWkE6i5kC7pUDioATmpeiRrzeYkHdfF2QbLRPp) on Solana. They support the project and, once a project token exists, buying back that token. The owner does that buyback by hand.
+- **Live total.** The home page shows the total of project fees collected, just above the map, with a link to the project wallet on Solscan. It refreshes every few seconds and counts only fees the server has verified on chain.
 
-**No token exists yet.** The official contract address will be posted only on [worldsecretsanta.xyz](https://worldsecretsanta.xyz). Do not trust a contract address from anywhere else.
+**No token exists yet.** The official contract address will be posted only on [worldsecretsanta.xyz](https://worldsecretsanta.xyz). Do not trust a contract address from anywhere else. Nothing here is a promise about a token price or a profit.
 <!-- FEE:END -->
 
 ## 🌍 Languages
@@ -189,7 +190,9 @@ All are optional for local development. Never commit real values.
 | `SOLANA_RPC_URL` | Server-side RPC address, for example one with an API key. Stays on the server; if empty, the public Solana RPC is used. |
 | `PUBLIC_SITE_URL` | Public site address. `CANONICAL_URL` and `PUBLIC_URL` are accepted as aliases. |
 | `PUBLIC_SITE_ORIGINS` | Extra comma-separated origins allowed for wallet sign-in. |
-| `PROJECT_TIP_WALLET` | Solana address for optional tips. If empty or invalid, the tip option is hidden. |
+| `PROJECT_FEE_WALLET` | Solana address that receives the project fee on personal gifts. If empty or invalid, no fee is charged. |
+| `PROJECT_FEE_PERCENT` | Fee percent added on top of a personal gift and paid by the giver. Default 5. Accepts 0 to 10; 0 or a value outside that range charges no fee. Charity donations never carry the fee. |
+| `PROJECT_TIP_WALLET` | Solana address for optional tips. Tips are offered only while the project fee is off; while the fee is on, or if this is empty or invalid, the tip option is hidden. |
 | `CHARITY_TOYS_FOR_TOTS_ENABLED` | Set to `off` to stop on-site Toys for Tots donations. On by default. |
 | `TOKEN_BANNER` | Set to `off` to hide the announcement bar at the top of each page. |
 | `WISHGLOW_ADMIN_SECRET` | Secret for admin access. |
@@ -209,6 +212,8 @@ DATABASE_URL=postgres://USER:PASSWORD@HOST:5432/DBNAME node scripts/migrate.mjs
 ```
 
 The migrations only add tables and columns, so existing wishes, gifts and wallets stay in place.
+
+There are six migrations, `001` to `006`. `005_project_fee.sql` adds the fee columns on gift intents and the `project_fees` table of verified fees. `006_payment_blockhash.sql` adds nullable blockhash columns on gift intents, used to check a payment that has not been confirmed yet.
 
 ### Tests
 
@@ -244,12 +249,6 @@ The tests run against an in-memory PGlite database and a fake chain client, so t
 - Self-gifts from the same wallet do not count. A signed-in giver can hide their wallet.
 - A nickname is the latest personal-wish nickname that wallet posted. If there is none, the row shows a shortened wallet.
 - Extra wallets cannot be fully prevented.
-
-**Optional tips**
-
-- `PROJECT_TIP_WALLET` is the Solana address that receives optional tips on personal gifts. If it is empty or invalid, the tip choice is hidden and gifts work as before.
-- Tips are optional. They are never charity and never count toward a gift, a wish, an unlock or the leaderboard.
-- A tip must be at least 0.001 SOL, and a custom tip is capped at 1 SOL.
 
 **Charity wishes**
 

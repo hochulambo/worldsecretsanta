@@ -185,6 +185,63 @@ button, input, textarea, select { font: inherit; }
   height: auto;
 }
 
+.header-x-link {
+  flex: 0 0 auto;
+  width: 44px;
+  min-width: 44px;
+  justify-content: center;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 4px 0 var(--ink);
+  text-decoration: none;
+}
+
+.header-x-link:hover {
+  transform: rotate(-6deg) translateY(-1px);
+}
+
+.fee-counter {
+  border-width: 4px;
+}
+
+.fee-counter-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.75rem;
+  margin: 0.55rem 0 0.15rem;
+  padding: 0.45rem 0.75rem 0.55rem;
+}
+
+.fee-counter-amount {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.fee-counter-purpose,
+.fee-counter-wallet {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.fee-counter-purpose {
+  flex: 1 1 16rem;
+}
+
+.footer-x-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .token-banner {
   position: relative;
   z-index: 40;
@@ -1298,6 +1355,7 @@ html:not([lang="en"]) .live-badge {
   .header-nice-list { grid-area: nice; justify-self: start; }
   .lang-menu { grid-area: lang; justify-self: end; }
   .wallet-bar { grid-area: wallet; align-items: flex-end; }
+  .header-x-link { display: none; }
 }
 
 @media (max-width: 639px) {
@@ -1315,6 +1373,7 @@ html:not([lang="en"]) .live-badge {
   .header-nice-list { grid-area: nice; justify-self: start; }
   .lang-menu { grid-area: lang; justify-self: end; }
   .wallet-bar { grid-area: wallet; align-items: flex-end; }
+  .header-x-link { display: none; }
   .wallet-adapter-button { min-height: 44px !important; font-size: 0.92rem !important; }
   .token-banner {
     flex-direction: column;
@@ -1336,6 +1395,9 @@ html:not([lang="en"]) .live-badge {
     max-width: none;
     margin: 0.5rem 0.55rem 0;
     pointer-events: auto;
+  }
+  .fee-counter-strip {
+    margin-inline: 0.55rem;
   }
   .notice-banner {
     padding-top: 0.4rem;

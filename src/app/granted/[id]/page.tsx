@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ShareButton } from "@/components/share-button";
 import { SiteShell } from "@/components/site-shell";
+import { TwitterAccountMeta } from "@/components/twitter-account-meta";
+import { X_ACCOUNT } from "@/lib/brand";
 import { formatSol } from "@/lib/format";
 import { absoluteUrl } from "@/lib/site-url";
 import { getWish, latestGiftForWish, publicWish } from "@/lib/wishes";
@@ -32,7 +34,12 @@ export async function generateMetadata({
     title: t(locale, "granted.pageTitle", { headline }),
     description: t(locale, "granted.share", { headline }),
     openGraph: { title: headline },
-    twitter: { card: "summary_large_image", title: headline },
+    twitter: {
+      card: "summary_large_image",
+      title: headline,
+      site: X_ACCOUNT.handle,
+      creator: X_ACCOUNT.handle,
+    },
   };
 }
 
@@ -61,6 +68,7 @@ export default async function GrantedPage({
       <meta property="og:image:width" content="1200" />
       <meta property="og:image:height" content="630" />
       <meta name="twitter:card" content="summary_large_image" />
+      <TwitterAccountMeta />
       <meta name="twitter:title" content={headline} />
       <meta name="twitter:image" content={previewUrl} />
       <article className="letter opened-card overflow-hidden md:grid md:grid-cols-[minmax(240px,38%)_1fr]">

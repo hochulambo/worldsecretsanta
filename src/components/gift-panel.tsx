@@ -9,7 +9,7 @@ import {
 } from "@solana/web3.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MEMO_PROGRAM_ID } from "@/lib/config";
-import { httpRpc, latestBlockhash } from "@/lib/confirm-payment";
+import { httpRpc } from "@/lib/confirm-payment";
 import { COUNTRIES } from "@/lib/countries";
 import { formatSol, parseSolInput } from "@/lib/format";
 import {
@@ -21,10 +21,12 @@ import {
 import {
   clearPendingPayment,
   readPendingPayment,
+  readPendingPaymentForWish,
   writePendingPayment,
   type PendingPayment,
 } from "@/lib/pending-payment";
 import { MIN_TIP_SOL, percentTipLamports, percentTipOffered } from "@/lib/tips";
+import { walletRejectionAllowsRetry } from "@/lib/wallet-reject";
 import { useLocale } from "./locale-provider";
 
 const CONFETTI = ["#ff2a3b", "#ffe14a", "#2ed573", "#5ce1e6", "#ffffff"];
@@ -36,6 +38,9 @@ type Review = {
   memo: string;
   tipLamports: number;
   tipRecipient: string | null;
+  feeLamports: number;
+  feeRecipient: string | null;
+  feePercent: number;
 };
 
 function rpcEndpoint(): string {
@@ -72,6 +77,8 @@ export function GiftPanel({
   const [tipChoice, setTipChoice] = useState<"none" | "5" | "10" | "custom">("none");
   const [customTipSol, setCustomTipSol] = useState("");
   const [tipWallet, setTipWallet] = useState<string | null>(null);
+  const [feeEnabled, setFeeEnabled] = useState(false);
+  const [feePercent, setFeePercent] = useState(0);
   const [minTipSol, setMinTipSol] = useState(0.001);
   const [maxTipSol, setMaxTipSol] = useState(1);
   const [status, setStatus] = useState<string | null>(null);
@@ -88,24 +95,38 @@ export function GiftPanel({
   );
 
   useEffect(() => {
-    if (charity) return;
     void fetch("/api/config")
       .then((response) => (response.ok ? response.json() : null))
-      .then((data: { tipsEnabled?: boolean; tipWallet?: string | null; minTipSol?: number; maxTipSol?: number } | null) => {
+      .then((data: {
+        tipsEnabled?: boolean;
+        tipWallet?: string | null;
+        minTipSol?: number;
+        maxTipSol?: number;
+        feeEnabled?: boolean;
+        feePercent?: number;
+      } | null) => {
         if (!data) {
           setTipWallet(null);
+          setFeeEnabled(false);
           return;
         }
-        setTipWallet(data.tipsEnabled && data.tipWallet ? data.tipWallet : null);
+        const feeOn = Boolean(data.feeEnabled);
+        setFeeEnabled(feeOn);
+        setFeePercent(feeOn && data.feePercent ? data.feePercent : 0);
+        setTipWallet(!feeOn && data.tipsEnabled && data.tipWallet ? data.tipWallet : null);
         if (data.minTipSol) setMinTipSol(data.minTipSol);
         if (data.maxTipSol) setMaxTipSol(data.maxTipSol);
       })
-      .catch(() => setTipWallet(null));
-  }, [charity]);
+      .catch(() => {
+        setTipWallet(null);
+        setFeeEnabled(false);
+      });
+  }, []);
 
   const giverWallet = publicKey?.toBase58() ?? null;
   const tipsVisible =
     !charity &&
+    !feeEnabled &&
     Boolean(tipWallet) &&
     tipWallet !== recipientWallet &&
     (!giverWallet || tipWallet !== giverWallet);
@@ -172,8 +193,6 @@ export function GiftPanel({
         body: JSON.stringify({
           intentId: current.intentId,
           signature: current.signature,
-          lastValidBlockHeight: current.lastValidBlockHeight,
-          startedAt: current.startedAt,
         }),
       });
       const data = (await response.json().catch(() => null)) as {
@@ -235,13 +254,14 @@ export function GiftPanel({
           setStatus(t("gift.stillChecking"));
           setError(null);
         }
-        // A missing signature can land a moment later. Keep looking instead of offering another payment.
-        const latest = readPendingPayment();
-        if (latest && latest.intentId === current.intentId && Date.now() - latest.startedAt < 90_000) {
+        // A missing signature can land a moment later. Keep looking until the server gives a final answer.
+        const latest = readPendingPayment(current.intentId);
+        if (latest) {
+          const delay = Date.now() - latest.startedAt < 90_000 ? 2500 : 10_000;
           window.setTimeout(() => {
-            const again = readPendingPayment();
-            if (again && again.intentId === current.intentId) void settle(again);
-          }, 2500);
+            const again = readPendingPayment(current.intentId);
+            if (again) void settle(again);
+          }, delay);
         }
       } finally {
         setBusy(false);
@@ -251,8 +271,8 @@ export function GiftPanel({
   );
 
   useEffect(() => {
-    const stored = readPendingPayment();
-    if (!stored || stored.wishId !== wishId) return;
+    const stored = readPendingPaymentForWish(wishId);
+    if (!stored) return;
     setReview({
       intentId: stored.intentId,
       recipient: stored.recipient,
@@ -260,6 +280,9 @@ export function GiftPanel({
       memo: stored.memo,
       tipLamports: stored.tipLamports,
       tipRecipient: stored.tipRecipient,
+      feeLamports: stored.feeLamports,
+      feeRecipient: stored.feeRecipient,
+      feePercent: stored.feePercent,
     });
     setPending(stored);
     void settle(stored);
@@ -298,6 +321,9 @@ export function GiftPanel({
         memo?: string;
         tipLamports?: number;
         tipRecipient?: string | null;
+        feeLamports?: number;
+        feeRecipient?: string | null;
+        feePercent?: number;
       };
       if (!intentRes.ok || !intent.intentId || !intent.recipient || !intent.lamports || !intent.memo) {
         throw new Error(intent.error ?? t("gift.prepareFailed"));
@@ -310,6 +336,9 @@ export function GiftPanel({
         memo: intent.memo,
         tipLamports: intent.tipLamports ?? 0,
         tipRecipient: intent.tipRecipient ?? null,
+        feeLamports: intent.feeLamports ?? 0,
+        feeRecipient: intent.feeRecipient ?? null,
+        feePercent: intent.feePercent ?? 0,
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : "";
@@ -337,6 +366,9 @@ export function GiftPanel({
       memo: review.memo,
       tipLamports: review.tipLamports,
       tipRecipient: review.tipRecipient,
+      feeLamports: review.feeLamports,
+      feeRecipient: review.feeRecipient,
+      feePercent: review.feePercent,
       lastValidBlockHeight: null,
       startedAt: Date.now(),
     };
@@ -344,8 +376,43 @@ export function GiftPanel({
     setPending(started);
     setStatus(t("gift.stillChecking"));
     try {
-      const rpc = httpRpc(rpcEndpoint());
-      const latest = await latestBlockhash(rpc);
+      let feeLamports = review.feeLamports;
+      let feeRecipient = review.feeRecipient;
+      if (feeLamports > 0) {
+        const feeRes = await fetch("/api/gifts/fee-ready", {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ intentId: review.intentId }),
+        });
+        const feeData = (await feeRes.json().catch(() => null)) as {
+          feeLamports?: number;
+          feeRecipient?: string | null;
+        } | null;
+        if (feeRes.ok && feeData) {
+          feeLamports = feeData.feeLamports ?? 0;
+          feeRecipient = feeData.feeRecipient ?? null;
+          setReview({ ...review, feeLamports, feeRecipient });
+        }
+      }
+      const readyRes = await fetch("/api/gifts/send-ready", {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ intentId: review.intentId }),
+      });
+      const ready = (await readyRes.json().catch(() => null)) as {
+        blockhash?: string;
+        lastValidBlockHeight?: number;
+        error?: string;
+      } | null;
+      if (!readyRes.ok || !ready?.blockhash || !ready.lastValidBlockHeight) {
+        clearPendingPayment(started.intentId);
+        setPending(null);
+        setStatus(null);
+        throw new Error(ready?.error ?? t("gift.prepareFailed"));
+      }
+      const latest = { blockhash: ready.blockhash, lastValidBlockHeight: ready.lastValidBlockHeight };
       const tx = new Transaction().add(
         SystemProgram.transfer({
           fromPubkey: publicKey,
@@ -353,6 +420,15 @@ export function GiftPanel({
           lamports: review.lamports,
         }),
       );
+      if (feeLamports > 0 && feeRecipient) {
+        tx.add(
+          SystemProgram.transfer({
+            fromPubkey: publicKey,
+            toPubkey: new PublicKey(feeRecipient),
+            lamports: feeLamports,
+          }),
+        );
+      }
       if (review.tipLamports > 0 && review.tipRecipient) {
         tx.add(
           SystemProgram.transfer({
@@ -371,13 +447,25 @@ export function GiftPanel({
       );
       tx.feePayer = publicKey;
       tx.recentBlockhash = latest.blockhash;
-      const withHeight: PendingPayment = { ...started, lastValidBlockHeight: latest.lastValidBlockHeight };
+      const withHeight: PendingPayment = {
+        ...started,
+        feeLamports,
+        feeRecipient,
+        lastValidBlockHeight: latest.lastValidBlockHeight,
+      };
       writePendingPayment(withHeight);
       setPending(withHeight);
       let signature: string | null = null;
       try {
         signature = await sendTransaction(tx, connection);
-      } catch {
+      } catch (err) {
+        if (walletRejectionAllowsRetry(err, signature)) {
+          clearPendingPayment(withHeight.intentId);
+          setPending(null);
+          setStatus(null);
+          setError(t("gift.walletCancelled"));
+          return;
+        }
         await settle(withHeight);
         return;
       }
@@ -385,8 +473,13 @@ export function GiftPanel({
       writePendingPayment(sent);
       setPending(sent);
       await settle(sent);
-    } catch {
-      const current = readPendingPayment() ?? started;
+    } catch (err) {
+      const current = readPendingPayment(started.intentId);
+      if (!current) {
+        const message = err instanceof Error ? err.message : "";
+        setError(message || t("gift.prepareFailed"));
+        return;
+      }
       await settle(current);
     } finally {
       setBusy(false);
@@ -532,17 +625,39 @@ export function GiftPanel({
           <p className="text-sm font-bold">{t("gift.check")}</p>
           <p className="text-sm">{t("gift.lineGift", { amount: formatSol(review.lamports, locale) })}</p>
           <p className="break-all text-sm">{t("gift.lineRecipient", { wallet: review.recipient })}</p>
-          {review.tipLamports > 0 && review.tipRecipient ? (
+          {review.feeLamports > 0 ? (
+            <>
+              <p className="text-sm">
+                {t("gift.lineFee", {
+                  percent: review.feePercent || feePercent,
+                  amount: formatSol(review.feeLamports, locale),
+                })}
+              </p>
+              <p className="text-sm">
+                {t("gift.lineTotal", {
+                  amount: formatSol(review.lamports + review.feeLamports, locale),
+                })}
+              </p>
+              <p className="text-sm">{t("gift.feeNote", { percent: review.feePercent || feePercent })}</p>
+            </>
+          ) : review.tipLamports > 0 && review.tipRecipient ? (
             <>
               <p className="text-sm">{t("gift.lineTip", { amount: formatSol(review.tipLamports, locale) })}</p>
               <p className="break-all text-sm">{t("gift.lineTipWallet", { wallet: review.tipRecipient })}</p>
               <p className="text-sm">{t("gift.lineTotal", { amount: formatSol(review.lamports + review.tipLamports, locale) })}</p>
               <p className="text-sm">{t("gift.tipNote")}</p>
             </>
+          ) : feeEnabled && !charity ? (
+            <p className="text-sm">{t("gift.lineTotal", { amount: formatSol(review.lamports, locale) })}</p>
           ) : (
             <p className="text-sm">{t("gift.lineNoTip", { amount: formatSol(review.lamports, locale) })}</p>
           )}
-          <p className="text-sm">{t("gift.irreversible")}</p>
+          <p className="text-sm">
+            {review.feeLamports > 0 || (feeEnabled && !charity)
+              ? t("gift.irreversibleFee")
+              : t("gift.irreversible")}
+          </p>
+          {charity && feeEnabled && <p className="text-sm">{t("gift.charityNoFee")}</p>}
           {charity && <p className="text-sm">{t("disclaimer.sol")}</p>}
           {checking ? (
             <>
@@ -554,7 +669,7 @@ export function GiftPanel({
               )}
               <button
                 onClick={() => {
-                  const current = pending ?? readPendingPayment();
+                  const current = pending ?? (review ? readPendingPayment(review.intentId) : null);
                   if (current) void settle(current);
                 }}
                 disabled={busy}

@@ -1,11 +1,34 @@
 import { requireWallet } from "@/lib/api-auth";
 import { chainClient } from "@/lib/chain";
 import { sql } from "@/lib/db";
-import { loadGiftIntent, verifyAndRecordGift } from "@/lib/gift-record";
+import { loadGiftIntent, verifyAndRecordGift, type GiftIntentRow } from "@/lib/gift-record";
 import { assertSameOriginWrite, error, json } from "@/lib/http";
+import { intentSearchWindow } from "@/lib/payment";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
+
+/** Intents created before the server stored a blockhash stay closed this long after expiry. */
+const PREUPDATE_GRACE_MS = 15 * 60 * 1000;
+
+function stillChecking(signature: string | null) {
+  return json({ status: "stillChecking", signature });
+}
+
+async function paymentWindowClosed(intent: GiftIntentRow): Promise<boolean> {
+  const stored = intent.last_valid_block_height == null ? null : Number(intent.last_valid_block_height);
+  if (stored != null && Number.isFinite(stored) && stored > 0) {
+    try {
+      const height = await chainClient().getBlockHeight();
+      return height > stored;
+    } catch {
+      return false;
+    }
+  }
+  const expires = new Date(intent.expires_at).getTime();
+  if (!Number.isFinite(expires)) return false;
+  return Date.now() > expires + PREUPDATE_GRACE_MS;
+}
 
 export async function POST(request: Request) {
   const blocked = assertSameOriginWrite(request);
@@ -18,17 +41,9 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     intentId?: string;
     signature?: string | null;
-    lastValidBlockHeight?: number | null;
-    startedAt?: number | null;
   } | null;
   const intentId = body?.intentId?.trim() ?? "";
   const signature = body?.signature?.trim() ?? "";
-  const lastValidBlockHeight =
-    typeof body?.lastValidBlockHeight === "number" && Number.isFinite(body.lastValidBlockHeight)
-      ? body.lastValidBlockHeight
-      : null;
-  const startedAt =
-    typeof body?.startedAt === "number" && Number.isFinite(body.startedAt) ? body.startedAt : null;
   if (!intentId) return error("Gift verification details are incomplete.", 400, request);
 
   const intent = await loadGiftIntent(intentId);
@@ -57,54 +72,60 @@ export async function POST(request: Request) {
         });
       }
     }
-    return json({ status: "stillChecking", signature: signature || null });
+    return stillChecking(signature || null);
   }
 
+  let signatureFailed = false;
   if (signature) {
-    const recorded = await verifyAndRecordGift({
-      intent,
-      giverWallet: auth.wallet,
-      signature,
-    });
-    if (recorded.ok) {
-      return json({
-        status: "recorded",
-        wish: recorded.wish,
-        creditUnlocked: recorded.creditUnlocked,
-        signature: recorded.signature,
+    let tx;
+    try {
+      tx = await chainClient().getTransaction(signature);
+    } catch {
+      return stillChecking(signature);
+    }
+    if (tx.found && !tx.success) {
+      signatureFailed = true;
+    } else if (tx.found && tx.success) {
+      const recorded = await verifyAndRecordGift({
+        intent,
+        giverWallet: auth.wallet,
+        signature,
+        tx,
       });
-    }
-    if (recorded.error === "Transaction failed on chain.") {
-      return json({ status: "retryAllowed", reason: "failed" });
-    }
-    if (!recorded.retryable && recorded.status !== 400) {
+      if (recorded.ok) {
+        return json({
+          status: "recorded",
+          wish: recorded.wish,
+          creditUnlocked: recorded.creditUnlocked,
+          signature: recorded.signature,
+        });
+      }
+      // A found payment that does not match this gift must not unlock another signature.
       return error(recorded.error, recorded.status, request);
     }
-    if (!recorded.retryable && recorded.error !== "Transaction was not found on chain." && recorded.error !== "Transaction is not confirmed yet.") {
-      // A found transaction that does not match this gift must not unlock a second signature.
-      let found = false;
-      try {
-        const tx = await chainClient().getTransaction(signature);
-        found = tx.found && tx.success;
-      } catch {
-        found = false;
-      }
-      if (found) return error(recorded.error, recorded.status, request);
-    }
   }
 
-  let memoPayment = null;
+  let search;
   try {
-    memoPayment = await chainClient().findMemoPayment(intent.recipient, intent.memo);
+    search = await chainClient().findMemoPayment(
+      intent.recipient,
+      intent.memo,
+      intentSearchWindow(intent.created_at, intent.expires_at),
+    );
   } catch {
-    memoPayment = null;
+    return stillChecking(signature || null);
   }
-  if (memoPayment?.signature) {
+
+  if (search.outcome === "incomplete") {
+    return stillChecking(signature || null);
+  }
+
+  if (search.outcome === "found") {
     const recorded = await verifyAndRecordGift({
       intent,
       giverWallet: auth.wallet,
-      signature: memoPayment.signature,
-      tx: memoPayment,
+      signature: search.tx.signature,
+      tx: search.tx,
     });
     if (recorded.ok) {
       return json({
@@ -114,23 +135,18 @@ export async function POST(request: Request) {
         signature: recorded.signature,
       });
     }
-    if (recorded.error === "Transaction failed on chain.") {
-      return json({ status: "retryAllowed", reason: "failed" });
-    }
+    // A successful on-chain payment must never unlock another signature.
+    if (recorded.retryable) return stillChecking(search.tx.signature);
+    return error(recorded.error, recorded.status, request);
   }
 
-  if (lastValidBlockHeight != null) {
-    try {
-      const height = await chainClient().getBlockHeight();
-      if (height > lastValidBlockHeight) {
-        return json({ status: "retryAllowed", reason: "expired" });
-      }
-    } catch {
-      return json({ status: "stillChecking", signature: signature || null });
-    }
-  } else if (startedAt != null && Date.now() - startedAt > 180_000) {
-    return json({ status: "retryAllowed", reason: "expired" });
+  if (search.outcome === "failed" || signatureFailed) {
+    return json({ status: "retryAllowed", reason: "failed" });
   }
 
-  return json({ status: "stillChecking", signature: signature || memoPayment?.signature || null });
+  if (!(await paymentWindowClosed(intent))) {
+    return stillChecking(signature || null);
+  }
+
+  return json({ status: "retryAllowed", reason: "expired" });
 }

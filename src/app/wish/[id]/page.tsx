@@ -5,6 +5,7 @@ import { ReportButton } from "@/components/report-button";
 import { SiteShell } from "@/components/site-shell";
 import { SiteSocialPreview } from "@/components/site-social-preview";
 import { MIN_GIFT_SOL } from "@/lib/config";
+import { projectFeeEnabled, projectFeePercent } from "@/lib/project-fee";
 import { formatSol, shortWallet } from "@/lib/format";
 import { getWish, publicWish } from "@/lib/wishes";
 import { localeHref } from "@/i18n/locales";
@@ -71,7 +72,11 @@ export default async function WishPage({
             amount: formatSol(wish.amountLamports, locale),
           })}
         </p>
-        <p className="mt-3 text-sm text-[var(--ink)]">{t(locale, "wish.safety")}</p>
+        <p className="mt-3 text-sm text-[var(--ink)]">
+          {projectFeeEnabled()
+            ? t(locale, "wish.safetyFee", { percent: projectFeePercent() })
+            : t(locale, "wish.safety")}
+        </p>
         <ReportButton wishId={wish.id} />
         </div>
       </article>

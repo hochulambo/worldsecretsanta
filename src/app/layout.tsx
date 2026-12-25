@@ -3,6 +3,7 @@ import { Baloo_2, Fredoka, Noto_Sans_SC, Nunito, ZCOOL_KuaiLe } from "next/font/
 import { LocaleProvider } from "@/components/locale-provider";
 import { Providers } from "@/components/providers";
 import { TokenBanner } from "@/components/token-banner";
+import { TwitterAccountMeta } from "@/components/twitter-account-meta";
 import { APP_NAME } from "@/lib/brand";
 import { LOCALES, LOCALE_HTML_LANG, localeHref } from "@/i18n/locales";
 import { requestLocale, requestPath } from "@/i18n/request-locale";
@@ -94,6 +95,7 @@ export default async function RootLayout({
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
         <meta name="twitter:card" content="summary_large_image" />
+        <TwitterAccountMeta />
         {LOCALES.map((item) => (
           <link
             key={item}

@@ -87,10 +87,10 @@ export async function settlePendingPayment(
     const state = await waitForHttpConfirmation(deps.rpc, pending.signature, deps.wait);
     if (state === "failed") {
       const recovered = await deps.recover(pending);
-      if (recovered.status === "recorded") {
+      if (recovered.status === "recorded" || recovered.status === "retryAllowed") {
         return outcomeFromRecover(recovered, pending.signature, "");
       }
-      return { kind: "retryAllowed", reason: "failed" };
+      return { kind: "stillChecking", signature: pending.signature };
     }
     if (state === "confirmed") {
       return verifyUntilSettled(pending, pending.signature, deps);

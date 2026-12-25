@@ -1,5 +1,6 @@
 import { requestLocale } from "@/i18n/request-locale";
 import { t } from "@/i18n/translate";
+import { TwitterAccountMeta } from "@/components/twitter-account-meta";
 import { APP_NAME } from "@/lib/brand";
 
 export async function SiteSocialPreview() {
@@ -14,6 +15,7 @@ export async function SiteSocialPreview() {
       <meta property="og:image:width" content="1200" />
       <meta property="og:image:height" content="630" />
       <meta name="twitter:card" content="summary_large_image" />
+      <TwitterAccountMeta />
       <meta name="twitter:title" content={APP_NAME} />
       <meta name="twitter:description" content={description} />
       <meta name="twitter:image" content="/og.jpg" />

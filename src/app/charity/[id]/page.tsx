@@ -10,6 +10,7 @@ import {
   TOYS_FOR_TOTS_WISH_ID,
 } from "@/lib/config";
 import { formatSol } from "@/lib/format";
+import { projectFeeEnabled } from "@/lib/project-fee";
 import { charityDonationReady, getWish, publicWish } from "@/lib/wishes";
 import { requestLocale } from "@/i18n/request-locale";
 import { translateServerError } from "@/i18n/server-errors";
@@ -88,6 +89,9 @@ export default async function CharityPage({
         ) : (
           <p className="mt-3 text-sm font-bold text-[var(--ink)]">{t(locale, "charity.offSite")}</p>
         )}
+        {projectFeeEnabled() ? (
+          <p className="mt-3 text-sm font-bold text-[var(--ink)]">{t(locale, "gift.charityNoFee")}</p>
+        ) : null}
         {donation.ready && (
           <p className="mt-3 text-sm text-[var(--lime-deep)]">
             {t(locale, "charity.currency", {

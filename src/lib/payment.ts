@@ -149,6 +149,17 @@ export function parseRpcTransaction(
   };
 }
 
+/** Search window for a gift memo. The end is past expiry so a late landing is still inspected. */
+export function intentSearchWindow(
+  createdAt: string | Date,
+  expiresAt: string | Date,
+): { startSec: number; endSec: number } {
+  return {
+    startSec: Math.floor(new Date(createdAt).getTime() / 1000) - 120,
+    endSec: Math.floor(new Date(expiresAt).getTime() / 1000) + 15 * 60,
+  };
+}
+
 /** True when the chain block time falls inside the intent window, with a short clock skew. */
 export function paymentLandedDuringIntent(
   blockTime: number | null | undefined,
@@ -209,6 +220,41 @@ export function verifyPayment(
   }
   if (!tx.memos.some((memo) => memo.includes(expected.memo))) {
     return { ok: false, reason: "Transaction is not tied to this wish." };
+  }
+  return { ok: true };
+}
+
+/** Fee check is separate from the gift. A fee transfer never satisfies the gift. */
+export function verifyProjectFee(
+  tx: ChainTransaction,
+  expected: { sender: string; recipient: string; lamports: number },
+): PaymentCheck {
+  if (!tx.found) {
+    return { ok: false, reason: "Transaction was not found on chain." };
+  }
+  if (!tx.confirmed) {
+    return { ok: false, reason: "Transaction is not confirmed yet." };
+  }
+  if (!tx.success) {
+    return { ok: false, reason: "Transaction failed on chain." };
+  }
+  if (!tx.signers.includes(expected.sender)) {
+    return { ok: false, reason: "Transaction sender does not match the signed-in wallet." };
+  }
+  const match = tx.transfers.find(
+    (transfer) =>
+      transfer.from === expected.sender &&
+      transfer.to === expected.recipient &&
+      transfer.lamports === expected.lamports,
+  );
+  if (!match) {
+    const feeOnly = tx.transfers.some(
+      (transfer) => transfer.from === expected.sender && transfer.to === expected.recipient,
+    );
+    if (feeOnly) {
+      return { ok: false, reason: "Project fee amount does not match this gift." };
+    }
+    return { ok: false, reason: "Project fee transfer is missing from this gift." };
   }
   return { ok: true };
 }

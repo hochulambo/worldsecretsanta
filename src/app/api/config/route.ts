@@ -11,6 +11,7 @@ import {
   solanaNetwork,
 } from "@/lib/config";
 import { json } from "@/lib/http";
+import { projectFeeEnabled, projectFeePercent, projectFeeWallet } from "@/lib/project-fee";
 import { MAX_TIP_SOL, MIN_TIP_SOL, projectTipWallet } from "@/lib/tips";
 import { freeWishesLeft, toysForTotsOnSiteEnabled } from "@/lib/wishes";
 
@@ -33,8 +34,11 @@ export async function GET(request: Request) {
     maxWishSol: MAX_WISH_SOL,
     maxCharityDonationSol: MAX_CHARITY_DONATION_SOL,
     toysForTotsEnabled: await toysForTotsOnSiteEnabled(),
-    tipsEnabled: projectTipWallet() !== null,
-    tipWallet: projectTipWallet(),
+    tipsEnabled: projectTipWallet() !== null && !projectFeeEnabled(),
+    tipWallet: projectFeeEnabled() ? null : projectTipWallet(),
+    feeEnabled: projectFeeEnabled(),
+    feePercent: projectFeeEnabled() ? projectFeePercent() : 0,
+    feeWallet: projectFeeEnabled() ? projectFeeWallet() : null,
     minTipSol: MIN_TIP_SOL,
     maxTipSol: MAX_TIP_SOL,
   });
