@@ -8,7 +8,7 @@ export function ProjectFeeCounter({
   wallet,
   network,
 }: {
-  lamports: number;
+  lamports: number | string;
   wallet: string;
   network: string;
 }) {

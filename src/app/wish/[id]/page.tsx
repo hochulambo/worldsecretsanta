@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { GiftPanel } from "@/components/gift-panel";
 import { ReportButton } from "@/components/report-button";
+import { WishLive } from "@/components/wish-live";
 import { SiteShell } from "@/components/site-shell";
 import { SiteSocialPreview } from "@/components/site-social-preview";
 import { MIN_GIFT_SOL } from "@/lib/config";
 import { projectFeeEnabled, projectFeePercent } from "@/lib/project-fee";
-import { formatSol, shortWallet } from "@/lib/format";
+import { shortWallet } from "@/lib/format";
 import { getWish, publicWish } from "@/lib/wishes";
 import { localeHref } from "@/i18n/locales";
 import { requestLocale } from "@/i18n/request-locale";
@@ -66,12 +66,6 @@ export default async function WishPage({
           {" · "}
           {shortWallet(row.wallet)}
         </p>
-        <p className="mt-4 text-lg font-bold text-[var(--lime-deep)]">
-          {t(locale, "card.progress", {
-            funded: formatSol(wish.fundedLamports, locale),
-            amount: formatSol(wish.amountLamports, locale),
-          })}
-        </p>
         <p className="mt-3 text-sm text-[var(--ink)]">
           {projectFeeEnabled()
             ? t(locale, "wish.safetyFee", { percent: projectFeePercent() })
@@ -80,8 +74,10 @@ export default async function WishPage({
         <ReportButton wishId={wish.id} />
         </div>
       </article>
-      <GiftPanel
+      <WishLive
         wishId={wish.id}
+        fundedLamports={wish.fundedLamports}
+        amountLamports={wish.amountLamports}
         remainingLamports={wish.remainingLamports}
         minGiftSol={MIN_GIFT_SOL}
         recipientWallet={row.wallet}

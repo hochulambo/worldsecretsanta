@@ -25,11 +25,11 @@
 ## ✨ See it in action
 
 <p align="center">
-  <img src="docs/readme/desktop.gif" alt="World Secret Santa on desktop: open wishes on the left, the world map with zoom buttons in the middle, fulfilled wishes on the right, and Santa, an elf, a reindeer and a sleepy elf waving below" width="74%">
-  <img src="docs/readme/phone.gif" alt="World Secret Santa on a phone: the world map with zoom buttons, the free-wish counter, tabs for open and fulfilled wishes, and the waving characters" width="23%">
+  <img src="docs/readme/desktop.gif" alt="World Secret Santa on desktop: the project fee counter, open wishes on the left, the world map with zoom buttons in the middle, fulfilled wishes on the right, and Santa, an elf, a reindeer and a sleepy elf below" width="74%">
+  <img src="docs/readme/phone.gif" alt="World Secret Santa on a phone: the project fee counter, the world map with zoom buttons, and the free-wish counter" width="23%">
 </p>
 
-<p align="center"><i>The home page on desktop and on a phone. Santa and his helpers wave while letters land on the map.</i></p>
+<p align="center"><i>The home page on desktop and on a phone.</i></p>
 
 ## 📬 How it works
 
@@ -48,8 +48,9 @@
 A few rules keep it fair:
 
 - A wallet can have one open personal wish at a time, and cannot gift its own wish.
-- Personal wishes are 0.01 to 5 SOL. Several people can chip in, because partial gifts are allowed.
+- Personal wishes start at 0.01 SOL and have no upper limit. Several people can chip in, because partial gifts are allowed.
 - Wishes are not verified. Gifts are voluntary, and Solana transfers cannot be reversed.
+- Several people can collect a wish together: each open wish shows a bar with how much of its amount is collected, and anyone can give part of it from 0.01 SOL until it is fully funded.
 
 ## 🗺️ Features
 
@@ -62,7 +63,7 @@ A few rules keep it fair:
 - **Reports.** Anyone can report a wish or listing.
 
 <p align="center">
-  <img src="docs/readme/map-popup.png" alt="The zoomed world map with a small card open on a wish: its text, the country, the funded amount and a 'Gift this wish' button" width="80%">
+  <img src="docs/readme/map-popup.png" alt="The world map with a small card open on a wish: its text, the country, a bar showing how much of the amount is collected, and a Gift this wish button" width="80%">
 </p>
 
 ## ❤️ Charity
@@ -230,7 +231,7 @@ The tests run against an in-memory PGlite database and a fake chain client, so t
 
 - The first 100 wishes can be posted without gifting first, one per wallet.
 - The minimum gift that unlocks a wish is 0.01 SOL. A verified on-site charity donation of at least 0.01 SOL also unlocks a wish.
-- Personal wishes are 0.01 to 5 SOL, and partial gifts are allowed.
+- Personal wishes are at least 0.01 SOL, with no upper limit, and partial gifts are allowed.
 - A wallet can have one open personal wish at a time and cannot gift its own wish.
 
 **Network**

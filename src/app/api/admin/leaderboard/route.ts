@@ -7,27 +7,30 @@ import { toysForTotsOnSiteEnabled } from "@/lib/wishes";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  if (!(await requireAdmin(request))) return error("Admin secret required.", 401);
+  if (!(await requireAdmin(request))) return error("Admin secret required.", 401, request);
   const tips = await sql<{ count: number; sum: string | number | null }>(
     "select count(*)::int as count, coalesce(sum(amount_lamports), 0) as sum from tips",
   );
   return json({
     toysForTotsEnabled: await toysForTotsOnSiteEnabled(),
     tipCount: tips[0]?.count ?? 0,
-    tipLamports: Number(tips[0]?.sum ?? 0),
+    tipLamports: (() => {
+      const sum = BigInt(String(tips[0]?.sum ?? 0));
+      return sum <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(sum) : sum.toString();
+    })(),
   });
 }
 
 export async function POST(request: Request) {
   const blocked = assertSameOriginWrite(request);
   if (blocked) return blocked;
-  if (!(await requireAdmin(request))) return error("Admin secret required.", 401);
+  if (!(await requireAdmin(request))) return error("Admin secret required.", 401, request);
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const action = typeof body?.action === "string" ? body.action : "";
 
   if (action === "exclude-wallet" || action === "include-wallet") {
     const wallet = typeof body?.wallet === "string" ? body.wallet.trim() : "";
-    if (!isSolanaAddress(wallet)) return error("Enter a valid wallet.");
+    if (!isSolanaAddress(wallet)) return error("Enter a valid wallet.", 400, request);
     if (action === "exclude-wallet") {
       const reason = typeof body?.reason === "string" ? body.reason.trim().slice(0, 240) : "";
       await sql(
@@ -45,7 +48,7 @@ export async function POST(request: Request) {
   if (action === "exclude-gift" || action === "include-gift") {
     const giftId = typeof body?.giftId === "string" ? body.giftId.trim() : "";
     const signature = typeof body?.signature === "string" ? body.signature.trim() : "";
-    if (!giftId && !signature) return error("Gift id or signature required.");
+    if (!giftId && !signature) return error("Gift id or signature required.", 400, request);
     const excluded = action === "exclude-gift";
     const rows = giftId
       ? await sql<{ id: string }>(
@@ -56,7 +59,7 @@ export async function POST(request: Request) {
           "update gifts set excluded_from_leaderboard = $2 where signature = $1 returning id",
           [signature, excluded],
         );
-    if (!rows[0]) return error("Gift not found.", 404);
+    if (!rows[0]) return error("Gift not found.", 404, request);
     return json({ ok: true, giftId: rows[0].id });
   }
 
@@ -71,5 +74,5 @@ export async function POST(request: Request) {
     return json({ ok: true, enabled });
   }
 
-  return error("Unknown admin action.");
+  return error("Unknown admin action.", 400, request);
 }

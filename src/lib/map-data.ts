@@ -4,8 +4,8 @@ export type MapWish = {
   nickname: string | null;
   countryCode: string;
   countryName: string;
-  amountLamports: number;
-  fundedLamports: number;
+  amountLamports: number | string;
+  fundedLamports: number | string;
   status: "open" | "granted";
   createdAt?: string;
 };

@@ -7,6 +7,7 @@ import { feature } from "topojson-client";
 import type { Topology, GeometryCollection } from "topojson-specification";
 import { SMALL_COUNTRY_CENTROIDS } from "@/lib/country-centroids";
 import { countryByCode, countryByNumeric } from "@/lib/countries";
+import { MIN_GIFT_SOL } from "@/lib/config";
 import { formatSol } from "@/lib/format";
 import { groupMapWishes, type MapWish } from "@/lib/map-data";
 import {
@@ -27,6 +28,7 @@ import {
   type PlacedWish,
   type VisibleIcon,
 } from "@/lib/map-layout";
+import { FundingBar } from "./funding-bar";
 import { useLocale } from "./locale-provider";
 
 type WorldTopology = Topology<{ countries: GeometryCollection }>;
@@ -640,19 +642,21 @@ export function DeliveryMap({
                   country: country(activeWish.countryCode, activeWish.countryName),
                 })}
               </p>
-              <p className="map-annotation-amount">
-                {t("card.progress", {
-                  funded: formatSol(activeWish.fundedLamports, locale),
-                  amount: formatSol(activeWish.amountLamports, locale),
-                })}
-              </p>
-              <div className="map-annotation-bar" aria-hidden="true">
-                <div
-                  style={{
-                    width: `${Math.min(100, (activeWish.fundedLamports / Math.max(1, activeWish.amountLamports)) * 100)}%`,
-                  }}
+              {activeWish.status === "open" ? (
+                <FundingBar
+                  fundedLamports={activeWish.fundedLamports}
+                  amountLamports={activeWish.amountLamports}
+                  minGiftSol={MIN_GIFT_SOL}
+                  compact
                 />
-              </div>
+              ) : (
+                <p className="map-annotation-amount">
+                  {t("card.progress", {
+                    funded: formatSol(activeWish.fundedLamports, locale),
+                    amount: formatSol(activeWish.amountLamports, locale),
+                  })}
+                </p>
+              )}
               <Link
                 href={href(activeWish.status === "granted" ? `/granted/${activeWish.id}` : `/wish/${activeWish.id}`)}
                 className="btn-red tap map-annotation-action"

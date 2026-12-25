@@ -1,4 +1,4 @@
-export const LOCALES = ["en", "zh-CN", "hi", "ru"] as const;
+export const LOCALES = ["en", "zh-CN", "hi"] as const;
 
 export type Locale = (typeof LOCALES)[number];
 
@@ -15,14 +15,12 @@ export const LOCALE_NATIVE_NAME: Record<Locale, string> = {
   en: "English",
   "zh-CN": "中文",
   hi: "हिन्दी",
-  ru: "Русский",
 };
 
 export const LOCALE_HTML_LANG: Record<Locale, string> = {
   en: "en",
   "zh-CN": "zh-CN",
   hi: "hi",
-  ru: "ru",
 };
 
 export function isLocale(value: string | null | undefined): value is Locale {
@@ -77,10 +75,14 @@ export function negotiateLocale(header: string | null | undefined): Locale {
       return "zh-CN";
     }
     if (tag === "hi" || tag.startsWith("hi-")) return "hi";
-    if (tag === "ru" || tag.startsWith("ru-")) return "ru";
     if (tag === "en" || tag.startsWith("en-")) return "en";
   }
   return DEFAULT_LOCALE;
+}
+
+/** Header a page sends so an API reply can follow that page when Referer is missing. */
+export function localeRequestHeaders(locale: Locale): Record<string, string> {
+  return { [LOCALE_HEADER]: locale };
 }
 
 export function localeFromCookieHeader(cookieHeader: string | null | undefined): Locale | null {
@@ -88,7 +90,16 @@ export function localeFromCookieHeader(cookieHeader: string | null | undefined):
   const match = cookieHeader.match(/(?:^|;\s*)wss_lang=([^;]+)/);
   if (!match) return null;
   const value = decodeURIComponent(match[1] ?? "");
+  // A remembered Russian choice now opens the English site.
+  if (value === "ru") return "en";
   return isLocale(value) ? value : null;
+}
+
+/** Old Russian URLs keep the same page, now in English. */
+export function retiredRussianPath(pathname: string): string | null {
+  if (pathname === "/ru") return "/";
+  if (pathname.startsWith("/ru/")) return pathname.slice(3) || "/";
+  return null;
 }
 
 export function isBot(userAgent: string | null | undefined): boolean {

@@ -218,7 +218,8 @@ button, input, textarea, select { font: inherit; }
 .fee-counter-amount {
   margin: 0;
   font-size: 1.35rem;
-  line-height: 1;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 
 .fee-counter-purpose,
@@ -1171,6 +1172,39 @@ html:not([lang="en"]) .live-badge {
 
 .map-annotation-amount { color: var(--lime-deep); }
 
+.funding-block {
+  width: 100%;
+  margin-top: 0.75rem;
+}
+
+.funding-block-compact {
+  margin-top: 0.15rem;
+}
+
+.funding-label,
+.funding-hint {
+  margin: 0;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.funding-label {
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+
+.funding-block-compact .funding-label,
+.funding-block-compact .funding-hint {
+  font-size: 0.75rem;
+}
+
+.funding-hint {
+  margin-top: 0.2rem;
+  color: var(--ink);
+  font-size: 0.85rem;
+}
+
+.funding-bar,
 .map-annotation-bar {
   height: 8px;
   margin-top: 0.3rem;
@@ -1180,9 +1214,35 @@ html:not([lang="en"]) .live-badge {
   background: #ffe14a;
 }
 
+.funding-block-compact .funding-bar {
+  height: 7px;
+}
+
+.funding-bar-fill,
 .map-annotation-bar div {
   height: 100%;
   background: var(--red);
+}
+
+.wish-form .wish-form-note {
+  margin-top: 1.75rem;
+}
+
+.funding-bar-fill[data-partial="true"] {
+  min-width: 6px;
+}
+
+.gift-part-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.gift-part-row p {
+  flex: 1 1 12rem;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .map-annotation-action {
@@ -1421,6 +1481,8 @@ html:not([lang="en"]) .live-badge {
   }
   .delivery-map-canvas {
     width: 100%;
+    /* The open card needs room for the funding bar, the partial-gift hint, and the gift button. */
+    min-height: 250px;
   }
   .hero-cast-row {
     justify-content: space-around;
@@ -1663,7 +1725,9 @@ html:not([lang="en"]) .live-badge {
 }
 
 .nice-amount {
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: right;
 }
 
 .nice-tx {

@@ -17,6 +17,7 @@ import { chainClient } from "./chain";
 import { paymentLandedDuringIntent } from "./payment";
 import { projectFeeCanLand, projectFeeEnabled, quoteProjectFee } from "./project-fee";
 import { quoteTip, tipWalletForGift, type TipChoice } from "./tips";
+import { addLamports, lamportsJson, lamportsOf } from "./lamports";
 
 export type WishRow = {
   id: string;
@@ -56,11 +57,15 @@ export function publicWish(row: WishRow, extras?: Record<string, unknown>) {
     id: row.id,
     kind: row.kind,
     text: row.body,
-    amountSol: solFromLamports(n(row.amount_lamports)),
-    amountLamports: n(row.amount_lamports),
-    fundedSol: solFromLamports(n(row.funded_lamports)),
-    fundedLamports: n(row.funded_lamports),
-    remainingLamports: Math.max(0, n(row.amount_lamports) - n(row.funded_lamports)),
+    amountSol: solFromLamports(lamportsOf(row.amount_lamports)),
+    amountLamports: lamportsJson(row.amount_lamports),
+    fundedSol: solFromLamports(lamportsOf(row.funded_lamports)),
+    fundedLamports: lamportsJson(row.funded_lamports),
+    remainingLamports: lamportsJson(
+      lamportsOf(row.amount_lamports) > lamportsOf(row.funded_lamports)
+        ? lamportsOf(row.amount_lamports) - lamportsOf(row.funded_lamports)
+        : BigInt(0),
+    ),
     nickname: row.nickname,
     countryCode: country?.code ?? null,
     countryName: country?.name ?? null,
@@ -160,18 +165,18 @@ export async function stats() {
     openWishes: n(open[0]?.count),
     grantedWishes: n(granted[0]?.count),
     gifts: n(gifts[0]?.count),
-    giftedLamports: n(funded[0]?.sum),
-    charityLamports: n(charity[0]?.sum),
+    giftedLamports: lamportsJson(funded[0]?.sum),
+    charityLamports: lamportsJson(charity[0]?.sum),
     freeWishesLeft: await freeWishesLeft(),
     projectFeeLamports: await projectFeeCollectedLamports(),
   };
 }
 
-export async function projectFeeCollectedLamports(): Promise<number> {
+export async function projectFeeCollectedLamports(): Promise<number | string> {
   const rows = await sql<{ sum: string | number | null }>(
     "select coalesce(sum(amount_lamports),0) as sum from project_fees",
   );
-  return n(rows[0]?.sum);
+  return lamportsJson(rows[0]?.sum);
 }
 
 export async function grantedCountries(): Promise<string[]> {
@@ -222,8 +227,8 @@ export async function deliveryMap(): Promise<{
       nickname: row.nickname,
       countryCode: country.code,
       countryName: country.name,
-      amountLamports: n(row.amount_lamports),
-      fundedLamports: n(row.funded_lamports),
+      amountLamports: lamportsJson(row.amount_lamports),
+      fundedLamports: lamportsJson(row.funded_lamports),
       status: row.status,
       createdAt: new Date(row.created_at).toISOString(),
     });
@@ -267,7 +272,10 @@ export async function createPersonalWish(input: {
   amountLamports: number;
   nickname: string | null;
   countryCode: string | null;
-}): Promise<{ wish: ReturnType<typeof publicWish> } | { error: string; status: number }> {
+}): Promise<
+  | { wish: ReturnType<typeof publicWish> }
+  | { error: string; status: number; wishId?: string }
+> {
   return withTransaction(async (query) => {
     await ensureWallet(query, input.wallet);
     // One lock for the whole free-wish quota, then the wallet row, so two
@@ -284,7 +292,7 @@ export async function createPersonalWish(input: {
       [input.wallet],
     );
     if (open[0]) {
-      return { error: "This wallet already has an open wish.", status: 409 };
+      return { error: "This wallet already has an open wish.", status: 409, wishId: open[0].id };
     }
     const state = await query<{ wish_credits: number; free_wish_used: boolean }>(
       "select wish_credits, free_wish_used from wallet_state where wallet = $1",
@@ -460,10 +468,11 @@ export async function createGiftIntent(input: {
     if (wish.wallet === input.giverWallet) {
       return { error: "You cannot gift your own wish.", status: 400 };
     }
-    const remaining = n(wish.amount_lamports) - n(wish.funded_lamports);
-    if (remaining <= 0) return { error: "This wish is already fully gifted.", status: 409 };
-    const min = Math.min(MIN_GIFT_LAMPORTS, remaining);
-    if (input.amountLamports < min || input.amountLamports > remaining) {
+    const remaining = lamportsOf(wish.amount_lamports) - lamportsOf(wish.funded_lamports);
+    if (remaining <= BigInt(0)) return { error: "This wish is already fully gifted.", status: 409 };
+    const min = remaining < BigInt(MIN_GIFT_LAMPORTS) ? remaining : BigInt(MIN_GIFT_LAMPORTS);
+    const gift = lamportsOf(input.amountLamports);
+    if (gift < min || gift > remaining) {
       return {
         error: `Gift between ${solFromLamports(min)} and ${solFromLamports(remaining)} SOL.`,
         status: 400,
@@ -762,16 +771,16 @@ export async function applyVerifiedGift(input: {
       );
     }
 
-    const funded = n(wish.funded_lamports) + n(intent.amount_lamports);
+    const funded = addLamports(wish.funded_lamports, intent.amount_lamports);
     let status = wish.status;
     let grantedAt: string | null = wish.granted_at ? new Date(wish.granted_at).toISOString() : null;
-    if (wish.kind === "personal" && funded >= n(wish.amount_lamports)) {
+    if (wish.kind === "personal" && funded >= lamportsOf(wish.amount_lamports)) {
       status = "granted";
       grantedAt = new Date().toISOString();
     }
     await query(
       "update wishes set funded_lamports = $2, status = $3, granted_at = $4 where id = $1",
-      [wish.id, funded, status, grantedAt],
+      [wish.id, funded.toString(), status, grantedAt],
     );
 
     await ensureWallet(query, input.giverWallet);

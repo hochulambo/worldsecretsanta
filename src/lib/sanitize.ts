@@ -4,6 +4,7 @@ import {
   WISH_TEXT_MAX,
   WISH_TEXT_MIN,
 } from "./config";
+import { parseSolLamports, solTextFromLamports } from "./lamports";
 import { isCountryCode } from "./countries";
 import { graphemeLength, sliceGraphemes } from "./text-length";
 
@@ -82,22 +83,27 @@ export function parseReportReason(value: unknown): { reason: string } | { error:
   return { reason };
 }
 
-export function parseSolAmount(value: unknown, minLamports: number, maxLamports: number):
-  | { lamports: number }
-  | { error: string } {
-  const raw = typeof value === "string" ? value.trim().replace(",", ".") : value;
-  const amount = typeof raw === "number" ? raw : Number(raw);
-  if (!Number.isFinite(amount) || amount <= 0) {
-    return { error: "Enter an amount in SOL." };
+export function parseSolAmount(
+  value: unknown,
+  minLamports: number | bigint,
+  maxLamports: number | bigint,
+  options?: { plainCeiling?: boolean },
+): { lamports: number } | { error: string } {
+  const parsed = parseSolLamports(value);
+  if ("error" in parsed) return parsed;
+  const min = BigInt(minLamports);
+  const max = BigInt(maxLamports);
+  if (parsed.lamports < min) {
+    return { error: `Amount must be at least ${solTextFromLamports(min)} SOL.` };
   }
-  const lamports = Math.round(amount * 1_000_000_000);
-  if (lamports < minLamports) {
-    return { error: `Amount must be at least ${minLamports / 1_000_000_000} SOL.` };
+  if (parsed.lamports > max) {
+    if (options?.plainCeiling) return { error: "Enter a smaller amount." };
+    return { error: `Amount must be at most ${solTextFromLamports(max)} SOL.` };
   }
-  if (lamports > maxLamports) {
-    return { error: `Amount must be at most ${maxLamports / 1_000_000_000} SOL.` };
+  if (parsed.lamports > BigInt(Number.MAX_SAFE_INTEGER)) {
+    return { error: "Enter a smaller amount." };
   }
-  return { lamports };
+  return { lamports: Number(parsed.lamports) };
 }
 
 export function isSolanaAddress(value: string): boolean {

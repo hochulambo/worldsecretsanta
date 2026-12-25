@@ -8,7 +8,7 @@ import { charityDonationReady, getWish, publicWish } from "@/lib/wishes";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  if (!(await requireAdmin(request))) return error("Admin secret required.", 401);
+  if (!(await requireAdmin(request))) return error("Admin secret required.", 401, request);
   const wishes = await sql<{ id: string }>(
     "select id from wishes where kind = 'charity' order by created_at desc",
   );
@@ -27,7 +27,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const blocked = assertSameOriginWrite(request);
   if (blocked) return blocked;
-  if (!(await requireAdmin(request))) return error("Admin secret required.", 401);
+  if (!(await requireAdmin(request))) return error("Admin secret required.", 401, request);
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const action = typeof body?.action === "string" ? body.action : "configure";
 
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     const donationUrl = cleanText(body?.charityDonationUrl, 240);
     const description = cleanText(body?.text, 240);
     if (!name || !website.startsWith("https://") || !donationUrl.startsWith("https://") || !description) {
-      return error("Charity name, https website, https donation page, and description are required.");
+      return error("Charity name, https website, https donation page, and description are required.", 400, request);
     }
     const id = randomId("charity");
     await sql(
@@ -61,11 +61,12 @@ export async function POST(request: Request) {
 
   const wishId = typeof body?.wishId === "string" ? body.wishId : "";
   const wish = await getWish(wishId);
-  if (!wish || wish.kind !== "charity") return error("Charity wish not found.", 404);
+  if (!wish || wish.kind !== "charity") return error("Charity wish not found.", 404, request);
   if (wishId === "charity-toys-for-tots") {
     return error(
       "Toys for Tots uses the address published by the charity. Pause on-site donations with the admin switch or CHARITY_TOYS_FOR_TOTS_ENABLED. Do not replace that address here.",
       409,
+      request,
     );
   }
 
@@ -79,10 +80,10 @@ export async function POST(request: Request) {
   const reusableConfirmed = body?.reusableConfirmed === true;
 
   if (depositAddress && !isSolanaAddress(depositAddress)) {
-    return error("Enter a valid Solana deposit address.");
+    return error("Enter a valid Solana deposit address.", 400, request);
   }
   if (depositAddress && sourceNote.length < 8) {
-    return error("Say where this deposit address came from.");
+    return error("Say where this deposit address came from.", 400, request);
   }
 
   await sql(

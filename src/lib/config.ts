@@ -12,9 +12,6 @@ export const MIN_GIFT_LAMPORTS = Math.round(MIN_GIFT_SOL * LAMPORTS_PER_SOL);
 export const MIN_WISH_SOL = 0.01;
 export const MIN_WISH_LAMPORTS = Math.round(MIN_WISH_SOL * LAMPORTS_PER_SOL);
 
-export const MAX_WISH_SOL = 5;
-export const MAX_WISH_LAMPORTS = Math.round(MAX_WISH_SOL * LAMPORTS_PER_SOL);
-
 export const MAX_CHARITY_DONATION_SOL = 10;
 export const MAX_CHARITY_DONATION_LAMPORTS = Math.round(
   MAX_CHARITY_DONATION_SOL * LAMPORTS_PER_SOL,
@@ -108,6 +105,11 @@ export function giftMemo(wishId: string, intentId: string): string {
 }
 
 export function solFromLamports(lamports: number | bigint): string {
-  const value = Number(lamports) / LAMPORTS_PER_SOL;
-  return value.toFixed(value >= 1 ? 3 : 4).replace(/0+$/, "").replace(/\.$/, "");
+  const value = typeof lamports === "bigint" ? lamports : BigInt(Math.trunc(lamports));
+  const negative = value < BigInt(0);
+  const abs = negative ? -value : value;
+  const whole = abs / BigInt(LAMPORTS_PER_SOL);
+  const frac = (abs % BigInt(LAMPORTS_PER_SOL)).toString().padStart(9, "0").replace(/0+$/, "");
+  const text = frac ? `${whole.toString()}.${frac}` : whole.toString();
+  return negative ? `-${text}` : text;
 }

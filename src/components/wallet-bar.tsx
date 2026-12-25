@@ -1,9 +1,10 @@
 "use client";
 
 import { useWallet } from "@solana/wallet-adapter-react";
-import { BaseWalletMultiButton } from "@solana/wallet-adapter-react-ui";
+import { BaseWalletMultiButton, useWalletModal } from "@solana/wallet-adapter-react-ui";
 import bs58 from "bs58";
 import { useCallback, useEffect, useState } from "react";
+import { localeRequestHeaders } from "@/i18n/locales";
 import { useLocale } from "./locale-provider";
 
 export type Me = {
@@ -21,11 +22,13 @@ export function WalletBar({
 }: {
   onMe?: (me: Me) => void;
 }) {
-  const { t, plural } = useLocale();
+  const { t, plural, locale } = useLocale();
   const { publicKey, signMessage, connected, disconnect } = useWallet();
+  const { setVisible } = useWalletModal();
   const [me, setMe] = useState<Me>({ signedIn: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [signAttempt, setSignAttempt] = useState(0);
 
   const refresh = useCallback(async () => {
     const response = await fetch("/api/me", { credentials: "include" });
@@ -40,6 +43,15 @@ export function WalletBar({
   }, [refresh]);
 
   useEffect(() => {
+    function onConnectRequest() {
+      if (!connected) setVisible(true);
+      else setSignAttempt((count) => count + 1);
+    }
+    window.addEventListener("wss-connect-wallet", onConnectRequest);
+    return () => window.removeEventListener("wss-connect-wallet", onConnectRequest);
+  }, [connected, setVisible]);
+
+  useEffect(() => {
     if (!connected || !publicKey || !signMessage) return;
     let cancelled = false;
     (async () => {
@@ -52,7 +64,7 @@ export function WalletBar({
         const nonceRes = await fetch("/api/auth/nonce", {
           method: "POST",
           credentials: "include",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", ...localeRequestHeaders(locale) },
           body: JSON.stringify({ wallet: publicKey.toBase58() }),
         });
         const nonceData = (await nonceRes.json()) as { message?: string; nonce?: string; error?: string };
@@ -63,7 +75,7 @@ export function WalletBar({
         const verifyRes = await fetch("/api/auth/verify", {
           method: "POST",
           credentials: "include",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", ...localeRequestHeaders(locale) },
           body: JSON.stringify({
             wallet: publicKey.toBase58(),
             nonce: nonceData.nonce,
@@ -82,7 +94,7 @@ export function WalletBar({
     return () => {
       cancelled = true;
     };
-  }, [connected, publicKey, signMessage, refresh, t]);
+  }, [connected, publicKey, signMessage, refresh, t, locale, signAttempt]);
 
   return (
     <div className="wallet-bar">

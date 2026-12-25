@@ -125,6 +125,9 @@ export const en = {
   "card.fromIn": "From {name} in {country}",
   "card.friend": "a friend",
   "card.progress": "{funded} / {amount} SOL",
+  "card.collected": "{funded} of {amount} SOL collected",
+  "card.givePart": "You can give part of the amount, from {min} SOL.",
+  "card.giveLeft": "Only {remaining} SOL is left. You can give that amount.",
 
   "charity.section": "Independent charities",
   "charity.intro":
@@ -222,9 +225,12 @@ export const en = {
     "Choosing a country puts this letter on the delivery map. Only the country is shown, never a street or city. We do not detect it from your connection. Leave it blank to keep the letter in the list only.",
   "form.noCountry": "No country, list only",
   "form.submit": "Post this letter",
+  "form.connectToPost": "Connect wallet to post",
   "form.failed": "Could not post this letter.",
   "form.okMap": "Your letter is on Santa's map.",
-  "form.okList": "Your letter is on Santa's desk.",
+  "form.okList": "Your letter is in the list only, because no country was chosen.",
+  "form.viewLetter": "View your letter",
+  "form.openWish": "Open your wish",
   "form.tooShort": "Write a wish between {min} and {max} characters.",
 
   "how.title": "How it works",
@@ -280,6 +286,7 @@ export const en = {
   "gift.details": "Gift details",
   "gift.amount": "Amount in SOL",
   "gift.upTo": "Up to {max} SOL for this gift.",
+  "gift.theRest": "The rest",
   "gift.tipLegend": "Leave a tip for Santa's workshop",
   "gift.tipNote":
     "Optional. The tip goes to the site's creator and is not charity. The recipient still gets the full gift.",
@@ -385,6 +392,7 @@ export const en = {
   "error.amountSol": "Enter an amount in SOL.",
   "error.amountMin": "Amount must be at least {min} SOL.",
   "error.amountMax": "Amount must be at most {max} SOL.",
+  "error.amountTooLarge": "Enter a smaller amount.",
   "error.openWish": "This wallet already has an open wish.",
   "error.needGift": "Gift someone else's wish first. A verified gift unlocks your own wish.",
   "error.wishMissing": "Wish not found.",

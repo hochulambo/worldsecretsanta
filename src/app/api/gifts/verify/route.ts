@@ -1,5 +1,7 @@
 import { requireWallet } from "@/lib/api-auth";
 import { loadGiftIntent, verifyAndRecordGift } from "@/lib/gift-record";
+import { localeFromRequest } from "@/i18n/request-locale";
+import { translateServerError } from "@/i18n/server-errors";
 import { assertSameOriginWrite, error, json } from "@/lib/http";
 import { rateLimit } from "@/lib/rate-limit";
 
@@ -32,7 +34,15 @@ export async function POST(request: Request) {
     giverWallet: auth.wallet,
     signature,
   });
-  if (!recorded.ok) return error(recorded.error, recorded.status, request);
+  if (!recorded.ok) {
+    return json(
+      {
+        error: translateServerError(localeFromRequest(request), recorded.error),
+        retryable: Boolean(recorded.retryable),
+      },
+      recorded.status,
+    );
+  }
   return json({
     wish: recorded.wish,
     creditUnlocked: recorded.creditUnlocked,

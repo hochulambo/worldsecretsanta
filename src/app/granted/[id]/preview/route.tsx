@@ -14,11 +14,25 @@ export const dynamic = "force-dynamic";
 
 const size = { width: 1200, height: 630 };
 
+/** Runtime files live under the app root in dev, and under the standalone root in production. */
+async function readRuntimeFile(relativePath: string): Promise<Buffer> {
+  const roots = [process.cwd(), join(process.cwd(), ".next/standalone")];
+  let lastError: unknown;
+  for (const root of roots) {
+    try {
+      return await readFile(join(root, relativePath));
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
 async function shareFonts(sample: string) {
   const fonts: { name: string; data: Buffer; weight: 400 | 700; style: "normal" }[] = [
     {
       name: "Noto Sans",
-      data: await readFile(join(process.cwd(), "src/fonts/NotoSans-Bold.ttf")),
+      data: await readRuntimeFile("src/fonts/NotoSans-Bold.ttf"),
       weight: 700,
       style: "normal",
     },
@@ -26,7 +40,7 @@ async function shareFonts(sample: string) {
   if (/[\u0900-\u097F]/.test(sample)) {
     fonts.push({
       name: "Noto Sans Devanagari",
-      data: await readFile(join(process.cwd(), "src/fonts/NotoSansDevanagari-Bold.ttf")),
+      data: await readRuntimeFile("src/fonts/NotoSansDevanagari-Bold.ttf"),
       weight: 700,
       style: "normal",
     });
@@ -34,7 +48,7 @@ async function shareFonts(sample: string) {
   if (/[\u3400-\u9FFF]/.test(sample)) {
     fonts.push({
       name: "Noto Sans SC",
-      data: await readFile(join(process.cwd(), "src/fonts/NotoSansSC-Regular.otf")),
+      data: await readRuntimeFile("src/fonts/NotoSansSC-Regular.otf"),
       weight: 400,
       style: "normal",
     });
@@ -57,11 +71,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const headline = giverCountry
     ? t(locale, "granted.headlineFrom", { country: giverCountry })
     : t(locale, "granted.headline");
-  const present = await readFile(join(process.cwd(), "public/art/opened-present.jpg"));
+  const present = await readRuntimeFile("public/art/opened-present.jpg");
   const presentSrc = `data:image/jpeg;base64,${present.toString("base64")}`;
-  const logo = await readFile(join(process.cwd(), "public/logo/logo-horizontal.png"));
+  const logo = await readRuntimeFile("public/logo/logo-horizontal.png");
   const logoSrc = `data:image/png;base64,${logo.toString("base64")}`;
-  const funded = formatSol(Number(wish.funded_lamports), locale);
+  const funded = formatSol(wish.funded_lamports, locale);
   const wishText = wish.body ?? t(locale, "granted.fallbackWish");
   const fonts = await shareFonts(`${headline} ${wishText} ${wishCountry ?? ""} ${giverCountry ?? ""}`);
 

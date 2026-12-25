@@ -44,7 +44,12 @@ export function projectFeeEnabled(): boolean {
 export function projectFeeLamports(giftLamports: number, percent = projectFeePercent()): number {
   if (!Number.isFinite(giftLamports) || giftLamports <= 0) return 0;
   if (!Number.isFinite(percent) || percent <= 0) return 0;
-  return Math.round((giftLamports * percent) / 100);
+  const gift = BigInt(Math.trunc(giftLamports));
+  const milli = BigInt(Math.round(percent * 1000));
+  const denom = BigInt("100000");
+  const fee = (gift * milli + denom / BigInt(2)) / denom;
+  if (fee > BigInt(Number.MAX_SAFE_INTEGER)) return Number.MAX_SAFE_INTEGER;
+  return Number(fee);
 }
 
 export function feeWalletForGift(input: { giver: string; recipient: string }): string | null {

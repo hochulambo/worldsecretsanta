@@ -40,17 +40,28 @@ describe("translations", () => {
   it("negotiates the first-visit language and keeps English URLs unprefixed", () => {
     expect(negotiateLocale("zh-CN,zh;q=0.9,en;q=0.8")).toBe("zh-CN");
     expect(negotiateLocale("hi-IN,hi;q=0.9")).toBe("hi");
-    expect(negotiateLocale("ru-RU,ru;q=0.9,en;q=0.5")).toBe("ru");
+    expect(negotiateLocale("ru-RU,ru;q=0.9,en;q=0.5")).toBe("en");
+    expect(negotiateLocale("ru-RU,ru;q=0.9,hi;q=0.8")).toBe("hi");
     expect(negotiateLocale("fr-FR,fr;q=0.9")).toBe("en");
     expect(negotiateLocale(null)).toBe("en");
     expect(localeHref("en", "/wish/abc")).toBe("/wish/abc");
     expect(localeHref("zh-CN", "/wish/abc")).toBe("/zh-CN/wish/abc");
-    expect(stripLocalePrefix("/ru/granted/xyz")).toEqual({ locale: "ru", path: "/granted/xyz" });
+    expect(stripLocalePrefix("/ru/granted/xyz")).toEqual({ locale: null, path: "/ru/granted/xyz" });
     expect(stripLocalePrefix("/wish/abc")).toEqual({ locale: null, path: "/wish/abc" });
   });
 
+  it("sends old Russian links and a remembered Russian choice to English", async () => {
+    const { retiredRussianPath, localeFromCookieHeader } = await import("../src/i18n/locales");
+    expect(retiredRussianPath("/ru")).toBe("/");
+    expect(retiredRussianPath("/ru/wish/abc")).toBe("/wish/abc");
+    expect(retiredRussianPath("/ru/granted/xyz")).toBe("/granted/xyz");
+    expect(retiredRussianPath("/wish/abc")).toBeNull();
+    expect(localeFromCookieHeader("wss_lang=ru")).toBe("en");
+    expect(localeFromCookieHeader("wss_lang=hi")).toBe("hi");
+  });
+
   it("translates server errors and leaves the signed wallet message in English", () => {
-    expect(translateServerError("ru", "Wish not found.")).toBe(dictionaries.ru["error.wishMissing"]);
+    expect(translateServerError("hi", "Wish not found.")).toBe(dictionaries.hi["error.wishMissing"]);
     expect(translateServerError("hi", "Amount must be at least 0.01 SOL.")).toContain("0.01");
     expect(translateServerError("zh-CN", "This wish cannot be posted.")).toBe(
       dictionaries["zh-CN"]["error.wishBlocked"],
@@ -86,43 +97,24 @@ describe("translations", () => {
   it("links the Toys for Tots source words that name the charity X post", () => {
     expect(dictionaries.en["charity.sourceLink"]).toMatch(/X post/);
     expect(dictionaries.en["charity.toysSourceLink"]).toMatch(/X post/);
-    expect(dictionaries.ru["charity.sourceLink"]).toMatch(/пост фонда в X/);
-    expect(dictionaries.ru["charity.toysSourceLink"]).toMatch(/поста фонда в X/);
     expect(dictionaries["zh-CN"]["charity.sourceLink"]).toMatch(/X 帖子/);
     expect(dictionaries["zh-CN"]["charity.toysSourceLink"]).toMatch(/X 帖子/);
     expect(dictionaries.hi["charity.sourceLink"]).toMatch(/X पोस्ट/);
     expect(dictionaries.hi["charity.toysSourceLink"]).toMatch(/X पोस्ट/);
   });
 
-  it("keeps Russian visitor copy on informal ты", () => {
-    const formal = /(^|[^А-Яа-яЁё])(вы|вас|вам|вами|ваш|ваша|ваше|ваши|вашего|вашей|вашим|вашу|ваших|вашими)(?=[^А-Яа-яЁё]|$)/i;
-    for (const [key, value] of Object.entries(dictionaries.ru)) {
-      expect(value, key).not.toMatch(formal);
-    }
-  });
-
   it("translates Santa's Nice List in every language", () => {
     expect(dictionaries.en["nav.niceList"]).toBe("Nice List");
-    expect(dictionaries.ru["nav.niceList"]).toBe("Список Санты");
     expect(dictionaries["zh-CN"]["nav.niceList"]).toBe("乖孩子名单");
     expect(dictionaries.hi["nav.niceList"]).toBe("अच्छी सूची");
-    expect(dictionaries.ru["board.section"]).not.toMatch(/Nice List/);
     expect(dictionaries["zh-CN"]["board.section"]).not.toMatch(/Nice List/);
     expect(dictionaries.hi["board.section"]).not.toMatch(/Nice List/);
   });
 
   it("uses locale number and plural forms", () => {
-    expect(formatCount("ru", 1234)).toBe("1\u00a0234");
-    expect(plural("ru", 1, "letters.waiting")).toBe("1 ждёт");
-    expect(plural("ru", 2, "letters.waiting")).toBe("2 ждут");
-    expect(plural("ru", 5, "letters.waiting")).toBe("5 ждут");
+    expect(formatCount("hi", 1234)).toBe("1,234");
     expect(plural("hi", 1, "map.letters", { country: "भारत" })).toContain("चिट्ठी");
     expect(plural("en", 2, "map.letters", { country: "India" })).toBe("2 letters in India");
-    expect(plural("ru", 1, "map.letters", { country: "Япония" })).toBe("1 письмо, Япония");
-    expect(dictionaries.ru["card.fromIn"]).toBe("От {name}, {country}");
-    expect(dictionaries.ru["wish.fromIn"]).toBe("От {name}, {country}");
-    expect(dictionaries.ru["map.fromIn"]).toBe("От {name}, {country}");
-    expect(dictionaries.ru["granted.headlineFrom"]).toBe("Незнакомец, {country}, исполнил моё желание");
-    expect(dictionaries.ru["map.previewAria"]).toBe("Письмо, {country}");
+    expect(plural("en", 1, "map.moreAria", { country: "Japan" })).toBe("1 more wish in Japan");
   });
 });

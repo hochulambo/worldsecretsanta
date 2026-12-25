@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { LeaderboardBoards } from "@/components/leaderboard-boards";
 import { SiteShell } from "@/components/site-shell";
+import { localeRequestHeaders } from "@/i18n/locales";
 import { useLocale } from "@/components/locale-provider";
 import type { LeaderboardBoard, LeaderboardPeriod } from "@/lib/leaderboard";
 import type { Me } from "@/components/wallet-bar";
@@ -15,7 +16,7 @@ type Payload = {
 };
 
 export default function LeaderboardPage() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const [period, setPeriod] = useState<LeaderboardPeriod>("all");
   const [data, setData] = useState<Payload | null>(null);
   const [me, setMe] = useState<Me>({ signedIn: false });
@@ -53,7 +54,7 @@ export default function LeaderboardPage() {
               const response = await fetch("/api/leaderboard/privacy", {
                 method: "POST",
                 credentials: "include",
-                headers: { "content-type": "application/json" },
+                headers: { "content-type": "application/json", ...localeRequestHeaders(locale) },
                 body: JSON.stringify({ hidden: next }),
               });
               const body = (await response.json()) as { error?: string };

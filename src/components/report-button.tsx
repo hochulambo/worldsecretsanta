@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { localeRequestHeaders } from "@/i18n/locales";
 import { useLocale } from "./locale-provider";
 
 export function ReportButton({
@@ -10,7 +11,7 @@ export function ReportButton({
   wishId: string;
   listing?: boolean;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -28,7 +29,7 @@ export function ReportButton({
             const response = await fetch("/api/reports", {
               method: "POST",
               credentials: "include",
-              headers: { "content-type": "application/json" },
+              headers: { "content-type": "application/json", ...localeRequestHeaders(locale) },
               body: JSON.stringify({ wishId, reason }),
             });
             const data = (await response.json()) as { error?: string };

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { COUNTRIES } from "@/lib/countries";
 import { formatSol } from "@/lib/format";
@@ -10,8 +11,10 @@ import type { MapWish } from "@/lib/map-data";
 import { CharityCards } from "./charity-cards";
 import { DeliveryMap } from "./delivery-map";
 import { LeaderboardBoards } from "./leaderboard-boards";
+import { localeRequestHeaders } from "@/i18n/locales";
 import { formatCount } from "@/i18n/translate";
 import { useLocale } from "./locale-provider";
+import { FundingBar } from "./funding-bar";
 import { ProjectFeeCounter } from "./project-fee-counter";
 import { SiteShell } from "./site-shell";
 import { type Me } from "./wallet-bar";
@@ -21,8 +24,8 @@ type Wish = {
   id: string;
   kind: "personal" | "charity";
   text: string;
-  amountLamports: number;
-  fundedLamports: number;
+  amountLamports: number | string;
+  fundedLamports: number | string;
   nickname: string | null;
   countryCode: string | null;
   countryName: string | null;
@@ -37,7 +40,7 @@ type Stats = {
   grantedWishes: number;
   gifts: number;
   freeWishesLeft: number;
-  projectFeeLamports?: number;
+  projectFeeLamports?: number | string;
 };
 
 type Config = {
@@ -79,6 +82,9 @@ export function HomeApp({
   const [countryCode, setCountryCode] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [formOk, setFormOk] = useState<string | null>(null);
+  const [postedWishId, setPostedWishId] = useState<string | null>(null);
+  const [openWishId, setOpenWishId] = useState<string | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
   const [boardPeriod, setBoardPeriod] = useState<LeaderboardPeriod>("all");
   const [boards, setBoards] = useState<LeaderboardBoard[]>([]);
   const [weekStartsAt, setWeekStartsAt] = useState<string | null>(null);
@@ -88,6 +94,39 @@ export function HomeApp({
   const rowRefs = useRef(new Map<string, HTMLElement>());
   const mapSignature = useRef("");
   const listPreview = 5;
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("wss_wish_draft");
+      if (raw) {
+        const draft = JSON.parse(raw) as {
+          text?: string;
+          amountSol?: string;
+          nickname?: string;
+          countryCode?: string;
+        };
+        if (typeof draft.text === "string") setText(draft.text);
+        if (typeof draft.amountSol === "string") setAmountSol(draft.amountSol);
+        if (typeof draft.nickname === "string") setNickname(draft.nickname);
+        if (typeof draft.countryCode === "string") setCountryCode(draft.countryCode);
+      }
+    } catch {
+      // A blocked session store should not stop the form.
+    }
+    setDraftReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!draftReady) return;
+    try {
+      sessionStorage.setItem(
+        "wss_wish_draft",
+        JSON.stringify({ text, amountSol, nickname, countryCode }),
+      );
+    } catch {
+      // Ignore a full or blocked session store.
+    }
+  }, [draftReady, text, amountSol, nickname, countryCode]);
 
   const loadMap = useCallback(async () => {
     const mapRes = await fetch("/api/map").catch(() => null);
@@ -175,6 +214,12 @@ export function HomeApp({
     event.preventDefault();
     setFormError(null);
     setFormOk(null);
+    setPostedWishId(null);
+    setOpenWishId(null);
+    if (!me.signedIn) {
+      window.dispatchEvent(new Event("wss-connect-wallet"));
+      return;
+    }
     if (wishCount < WISH_TEXT_MIN || wishCount > WISH_TEXT_MAX) {
       setFormError(t("form.tooShort", { min: WISH_TEXT_MIN, max: WISH_TEXT_MAX }));
       return;
@@ -182,20 +227,26 @@ export function HomeApp({
     const response = await fetch("/api/wishes", {
       method: "POST",
       credentials: "include",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...localeRequestHeaders(locale) },
       body: JSON.stringify({
         text,
-        amountSol: Number(amountSol.trim().replace(",", ".")),
+        amountSol: amountSol.trim().replace(",", "."),
         nickname,
         countryCode,
       }),
     });
-    const data = (await response.json()) as { error?: string };
+    const data = (await response.json()) as {
+      error?: string;
+      wishId?: string | null;
+      wish?: { id?: string };
+    };
     if (!response.ok) {
       setFormError(data.error ?? t("form.failed"));
+      setOpenWishId(typeof data.wishId === "string" && data.wishId ? data.wishId : null);
       return;
     }
     setText("");
+    setPostedWishId(data.wish?.id ?? null);
     setFormOk(countryCode ? t("form.okMap") : t("form.okList"));
     await Promise.all([load(), loadMap()]);
   }
@@ -275,14 +326,12 @@ export function HomeApp({
                           >
                             <span className="wish-row-text">{wish.text}</span>
                             <span className="wish-row-meta">{t("card.from", { name })}</span>
-                            <span className="wish-row-amount">
-                              {wish.fundedLamports > 0
-                                ? t("card.progress", {
-                                    funded: formatSol(wish.fundedLamports, locale),
-                                    amount: formatSol(wish.amountLamports, locale),
-                                  })
-                                : t("column.amount", { amount: formatSol(wish.amountLamports, locale) })}
-                            </span>
+                            <FundingBar
+                              fundedLamports={wish.fundedLamports}
+                              amountLamports={wish.amountLamports}
+                              minGiftSol={giftMin}
+                              compact
+                            />
                             {place ? <span className="country-chip">{place}</span> : <span className="country-chip">{t("card.listOnly")}</span>}
                           </button>
                           <a className="btn-red tap wish-row-grant" href={href(`/wish/${wish.id}#gift`)}>
@@ -492,7 +541,7 @@ export function HomeApp({
         <p className="mb-4 text-sm text-[var(--muted)]">
           {me.signedIn ? (freeOpen ? t("form.signedFree") : t("form.signedPaid")) : t("form.needSign")}
         </p>
-        <form onSubmit={postWish} className="space-y-4">
+        <form onSubmit={postWish} className="wish-form space-y-4">
           <p className="display text-3xl">{t("form.hello")}</p>
           <label className="block text-sm font-bold">
             {t("form.wish")}
@@ -546,11 +595,45 @@ export function HomeApp({
               ))}
             </select>
           </div>
-          <button type="submit" disabled={!me.signedIn} className="btn-red w-full">
-            {t("form.submit")}
-          </button>
-          {formError && <p className="text-sm font-bold text-[var(--red)]">{formError}</p>}
-          {formOk && <p className="text-sm font-bold text-[var(--lime-deep)]">{formOk}</p>}
+          {me.signedIn ? (
+            <button type="submit" className="btn-red w-full">
+              {t("form.submit")}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn-red w-full"
+              onClick={() => window.dispatchEvent(new Event("wss-connect-wallet"))}
+            >
+              {t("form.connectToPost")}
+            </button>
+          )}
+          {formError && (
+            <p className="wish-form-note text-sm font-bold text-[var(--red)]">
+              {formError}
+              {openWishId ? (
+                <>
+                  {" "}
+                  <Link className="underline" href={href(`/wish/${openWishId}`)}>
+                    {t("form.openWish")}
+                  </Link>
+                </>
+              ) : null}
+            </p>
+          )}
+          {formOk && (
+            <p className="wish-form-note text-sm font-bold text-[var(--ink)]">
+              {formOk}
+              {postedWishId ? (
+                <>
+                  {" "}
+                  <Link className="underline" href={href(`/wish/${postedWishId}`)}>
+                    {t("form.viewLetter")}
+                  </Link>
+                </>
+              ) : null}
+            </p>
+          )}
         </form>
         </div>
       </section>

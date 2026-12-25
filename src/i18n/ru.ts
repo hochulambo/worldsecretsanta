@@ -1,6 +1,5 @@
-import type { MessageKey } from "./en";
-
-export const ru: Record<MessageKey, string> = {
+/** Unused leftover. The live site does not offer Russian. */
+export const ru: Record<string, string> = {
   "meta.title": "World Secret Santa",
   "meta.description":
     "Яркая карта Санты для праздничных писем. Исполни чужое желание, потом напиши своё. Сайт никогда не хранит деньги.",

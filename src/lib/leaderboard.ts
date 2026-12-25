@@ -1,6 +1,7 @@
 import { solanaNetwork } from "./config";
 import { sql } from "./db";
 import { shortWallet } from "./format";
+import { addLamports, lamportsJson, lamportsOf } from "./lamports";
 
 export type LeaderboardPeriod = "all" | "week";
 
@@ -9,7 +10,7 @@ export type LeaderboardRow = {
   wallet: string;
   label: string;
   nickname: string | null;
-  amountLamports: number;
+  amountLamports: number | string;
   count: number | null;
   signature: string | null;
   explorerUrl: string | null;
@@ -36,10 +37,6 @@ type GiftFact = {
   wish_wallet: string | null;
   wish_amount: string | number;
 };
-
-function n(value: string | number | null | undefined): number {
-  return Number(value ?? 0);
-}
 
 function explorerUrl(signature: string): string {
   const network = solanaNetwork();
@@ -134,19 +131,19 @@ export async function leaderboard(input: {
   const generousBest = new Map<string, GiftFact>();
   for (const gift of personal) {
     const current = generousBest.get(gift.giver_wallet);
-    if (!current || n(gift.amount_lamports) > n(current.amount_lamports)) {
+    if (!current || lamportsOf(gift.amount_lamports) > lamportsOf(current.amount_lamports)) {
       generousBest.set(gift.giver_wallet, gift);
     }
   }
   const generous = [...generousBest.values()].sort((a, b) => {
-    const amount = n(b.amount_lamports) - n(a.amount_lamports);
-    if (amount !== 0) return amount;
+    const amount = lamportsOf(b.amount_lamports) - lamportsOf(a.amount_lamports);
+    if (amount !== BigInt(0)) return amount > BigInt(0) ? 1 : -1;
     const time = new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
     if (time !== 0) return time;
     return a.id.localeCompare(b.id);
   });
 
-  type Total = { wallet: string; amount: number; firstAt: number; firstId: string };
+  type Total = { wallet: string; amount: bigint; firstAt: number; firstId: string };
   function totals(source: GiftFact[]): Total[] {
     const map = new Map<string, Total>();
     for (const gift of source) {
@@ -155,16 +152,16 @@ export async function leaderboard(input: {
       if (!current) {
         map.set(gift.giver_wallet, {
           wallet: gift.giver_wallet,
-          amount: n(gift.amount_lamports),
+          amount: lamportsOf(gift.amount_lamports),
           firstAt: at,
           firstId: gift.id,
         });
       } else {
-        current.amount += n(gift.amount_lamports);
+        current.amount = addLamports(current.amount, gift.amount_lamports);
       }
     }
     return [...map.values()].sort((a, b) => {
-      if (b.amount !== a.amount) return b.amount - a.amount;
+      if (b.amount !== a.amount) return b.amount > a.amount ? 1 : -1;
       if (a.firstAt !== b.firstAt) return a.firstAt - b.firstAt;
       return a.firstId.localeCompare(b.firstId);
     });
@@ -180,11 +177,11 @@ export async function leaderboard(input: {
   }
   const granted = new Map<string, { count: number; firstAt: number; firstId: string }>();
   for (const wishGifts of byWish.values()) {
-    const need = n(wishGifts[0]?.wish_amount);
-    const perWallet = new Map<string, { sum: number; doneAt: number; doneId: string }>();
+    const need = lamportsOf(wishGifts[0]?.wish_amount);
+    const perWallet = new Map<string, { sum: bigint; doneAt: number; doneId: string }>();
     for (const gift of wishGifts) {
-      const current = perWallet.get(gift.giver_wallet) ?? { sum: 0, doneAt: 0, doneId: gift.id };
-      current.sum += n(gift.amount_lamports);
+      const current = perWallet.get(gift.giver_wallet) ?? { sum: BigInt(0), doneAt: 0, doneId: gift.id };
+      current.sum = addLamports(current.sum, gift.amount_lamports);
       if (current.sum >= need && current.doneAt === 0) {
         current.doneAt = new Date(gift.created_at).getTime();
         current.doneId = gift.id;
@@ -222,7 +219,7 @@ export async function leaderboard(input: {
     generous.map((gift) => ({
       wallet: gift.giver_wallet,
       nickname: names.get(gift.giver_wallet) ?? null,
-      amountLamports: n(gift.amount_lamports),
+      amountLamports: lamportsJson(gift.amount_lamports),
       count: null,
       signature: gift.signature,
       explorerUrl: explorerUrl(gift.signature),
@@ -235,7 +232,7 @@ export async function leaderboard(input: {
     santaTotals.map((row) => ({
       wallet: row.wallet,
       nickname: names.get(row.wallet) ?? null,
-      amountLamports: row.amount,
+      amountLamports: lamportsJson(row.amount),
       count: null,
       signature: null,
       explorerUrl: null,
@@ -259,7 +256,7 @@ export async function leaderboard(input: {
     totals(charity).map((row) => ({
       wallet: row.wallet,
       nickname: names.get(row.wallet) ?? null,
-      amountLamports: row.amount,
+      amountLamports: lamportsJson(row.amount),
       count: null,
       signature: null,
       explorerUrl: null,

@@ -7,11 +7,13 @@ import {
   TransactionInstruction,
   SystemProgram,
 } from "@solana/web3.js";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { MEMO_PROGRAM_ID } from "@/lib/config";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MEMO_PROGRAM_ID, MIN_GIFT_LAMPORTS } from "@/lib/config";
 import { httpRpc } from "@/lib/confirm-payment";
 import { COUNTRIES } from "@/lib/countries";
 import { formatSol, parseSolInput } from "@/lib/format";
+import { localeRequestHeaders } from "@/i18n/locales";
+import { lamportsOf, parseSolLamports, solTextFromLamports } from "@/lib/lamports";
 import {
   settlePendingPayment,
   verifyFailureIsRetryable,
@@ -57,22 +59,23 @@ export function GiftPanel({
   officialUrl,
   donationReason,
   recipientWallet,
+  onRecorded,
 }: {
   wishId: string;
-  remainingLamports: number;
+  remainingLamports: number | string;
   minGiftSol: number;
   charity?: boolean;
   donationReady?: boolean;
   officialUrl?: string | null;
   donationReason?: string | null;
   recipientWallet?: string | null;
+  onRecorded?: () => void;
 }) {
   const { t, locale, country } = useLocale();
   const { publicKey, sendTransaction, connected } = useWallet();
   const { connection } = useConnection();
-  const [amountSol, setAmountSol] = useState(
-    charity ? String(minGiftSol) : String(Math.max(minGiftSol, remainingLamports / 1_000_000_000)),
-  );
+  const restSol = charity ? String(minGiftSol) : solTextFromLamports(remainingLamports);
+  const [amountSol, setAmountSol] = useState(charity ? String(minGiftSol) : restSol);
   const [countryCode, setCountryCode] = useState("");
   const [tipChoice, setTipChoice] = useState<"none" | "5" | "10" | "custom">("none");
   const [customTipSol, setCustomTipSol] = useState("");
@@ -90,9 +93,20 @@ export function GiftPanel({
   const [retryAllowed, setRetryAllowed] = useState(false);
 
   const maxSol = useMemo(
-    () => (charity ? 10 : remainingLamports / 1_000_000_000),
-    [charity, remainingLamports],
+    () => (charity ? "10" : formatSol(remainingLamports, locale)),
+    [charity, remainingLamports, locale],
   );
+  const remainingBelowMin =
+    !charity &&
+    lamportsOf(remainingLamports) > BigInt(0) &&
+    lamportsOf(remainingLamports) < BigInt(MIN_GIFT_LAMPORTS);
+
+  const previousRest = useRef(restSol);
+  useEffect(() => {
+    if (charity) return;
+    setAmountSol((current) => (current === previousRest.current ? restSol : current));
+    previousRest.current = restSol;
+  }, [charity, restSol]);
 
   useEffect(() => {
     void fetch("/api/config")
@@ -130,7 +144,11 @@ export function GiftPanel({
     Boolean(tipWallet) &&
     tipWallet !== recipientWallet &&
     (!giverWallet || tipWallet !== giverWallet);
-  const giftLamports = Math.round(parseSolInput(amountSol) * 1_000_000_000);
+  const parsedGift = parseSolLamports(amountSol);
+  const giftLamports =
+    "lamports" in parsedGift && parsedGift.lamports <= BigInt(Number.MAX_SAFE_INTEGER)
+      ? Number(parsedGift.lamports)
+      : 0;
   const fiveOffered = percentTipOffered(giftLamports, 5);
   const tenOffered = percentTipOffered(giftLamports, 10);
   const fiveLamports = percentTipLamports(giftLamports, 5);
@@ -156,8 +174,9 @@ export function GiftPanel({
       setError(null);
       setStatus(creditUnlocked ? t("gift.verifiedUnlock") : t("gift.verified"));
       setReview(null);
+      onRecorded?.();
     },
-    [t],
+    [onRecorded, t],
   );
 
   const verifyGift = useCallback(async (intentId: string, signature: string): Promise<VerifyResult> => {
@@ -165,31 +184,35 @@ export function GiftPanel({
       const verifyRes = await fetch("/api/gifts/verify", {
         method: "POST",
         credentials: "include",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...localeRequestHeaders(locale) },
         body: JSON.stringify({ intentId, signature }),
       });
       const verify = (await verifyRes.json().catch(() => null)) as {
         error?: string;
+        retryable?: boolean;
         creditUnlocked?: boolean;
       } | null;
       if (verifyRes.ok) return { ok: true, creditUnlocked: Boolean(verify?.creditUnlocked) };
       const message = verify?.error ?? "";
       return {
         ok: false,
-        retryable: verifyFailureIsRetryable(message, verifyRes.status),
+        retryable:
+          typeof verify?.retryable === "boolean"
+            ? verify.retryable
+            : verifyFailureIsRetryable(message, verifyRes.status),
         message,
       };
     } catch {
       return { ok: false, retryable: true, message: "" };
     }
-  }, []);
+  }, [locale]);
 
   const recoverGift = useCallback(async (current: PendingPayment): Promise<RecoverResult> => {
     try {
       const response = await fetch("/api/gifts/recover", {
         method: "POST",
         credentials: "include",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...localeRequestHeaders(locale) },
         body: JSON.stringify({
           intentId: current.intentId,
           signature: current.signature,
@@ -219,7 +242,7 @@ export function GiftPanel({
     } catch {
       return { status: "stillChecking", signature: current.signature };
     }
-  }, []);
+  }, [locale]);
 
   const settle = useCallback(
     async (current: PendingPayment) => {
@@ -300,10 +323,10 @@ export function GiftPanel({
       const intentRes = await fetch("/api/gifts/intent", {
         method: "POST",
         credentials: "include",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...localeRequestHeaders(locale) },
         body: JSON.stringify({
           wishId,
-          amountSol: parseSolInput(amountSol),
+          amountSol: amountSol.trim().replace(",", "."),
           countryCode,
           tipChoice:
             tipsVisible &&
@@ -382,7 +405,7 @@ export function GiftPanel({
         const feeRes = await fetch("/api/gifts/fee-ready", {
           method: "POST",
           credentials: "include",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", ...localeRequestHeaders(locale) },
           body: JSON.stringify({ intentId: review.intentId }),
         });
         const feeData = (await feeRes.json().catch(() => null)) as {
@@ -398,7 +421,7 @@ export function GiftPanel({
       const readyRes = await fetch("/api/gifts/send-ready", {
         method: "POST",
         credentials: "include",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...localeRequestHeaders(locale) },
         body: JSON.stringify({ intentId: review.intentId }),
       });
       const ready = (await readyRes.json().catch(() => null)) as {
@@ -540,6 +563,18 @@ export function GiftPanel({
               className="field-gift mt-1"
             />
           </label>
+          {!charity ? (
+            <div className="gift-part-row">
+              <p className="text-sm text-[var(--ink)]">
+                {remainingBelowMin
+                  ? t("card.giveLeft", { remaining: formatSol(remainingLamports, locale) })
+                  : t("card.givePart", { min: minGiftSol })}
+              </p>
+              <button type="button" className="btn-yellow tap" onClick={() => setAmountSol(restSol)}>
+                {t("gift.theRest")}
+              </button>
+            </div>
+          ) : null}
           <p className="text-sm text-[var(--ink)]">{t("gift.upTo", { max: maxSol })}</p>
           {tipsVisible && (
             <fieldset className="tip-choice space-y-2">

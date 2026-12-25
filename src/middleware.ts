@@ -7,6 +7,7 @@ import {
   isBot,
   localeFromCookieHeader,
   negotiateLocale,
+  retiredRussianPath,
   stripLocalePrefix,
   type Locale,
 } from "@/i18n/locales";
@@ -39,6 +40,15 @@ function withLocale(request: NextRequest, locale: Locale, path: string, rewriteT
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   if (skip(pathname)) return NextResponse.next();
+
+  const retired = retiredRussianPath(pathname);
+  if (retired) {
+    const url = request.nextUrl.clone();
+    url.pathname = retired;
+    const response = NextResponse.redirect(url);
+    response.cookies.set(LOCALE_COOKIE, "en", { path: "/", maxAge: COOKIE_MAX_AGE, sameSite: "lax" });
+    return response;
+  }
 
   const stripped = stripLocalePrefix(pathname);
 

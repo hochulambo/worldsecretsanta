@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { localeRequestHeaders } from "@/i18n/locales";
 import { APP_NAME } from "@/lib/brand";
 
 export default function AdminPage() {
@@ -21,7 +22,7 @@ export default function AdminPage() {
 
   async function loadReports() {
     const response = await fetch("/api/admin/reports", {
-      headers: { authorization: `Bearer ${secret}` },
+      headers: { authorization: `Bearer ${secret}`, ...localeRequestHeaders("en") },
     });
     const data = (await response.json()) as { reports?: Array<Record<string, string>>; error?: string };
     if (!response.ok) {
@@ -33,7 +34,7 @@ export default function AdminPage() {
     setReports(data.reports ?? []);
     setMessage(null);
     const toys = await fetch("/api/admin/leaderboard", {
-      headers: { authorization: `Bearer ${secret}` },
+      headers: { authorization: `Bearer ${secret}`, ...localeRequestHeaders("en") },
     });
     if (toys.ok) {
       const state = (await toys.json()) as {
@@ -93,6 +94,7 @@ export default function AdminPage() {
                     headers: {
                       "content-type": "application/json",
                       authorization: `Bearer ${secret}`,
+                      ...localeRequestHeaders("en"),
                     },
                     body: JSON.stringify({ wishId: report.wish_id }),
                   });
@@ -127,6 +129,7 @@ export default function AdminPage() {
               headers: {
                 "content-type": "application/json",
                 authorization: `Bearer ${secret}`,
+                ...localeRequestHeaders("en"),
               },
               body: JSON.stringify({
                 wishId,
@@ -157,7 +160,7 @@ export default function AdminPage() {
           onClick={async () => {
             const response = await fetch("/api/admin/leaderboard", {
               method: "POST",
-              headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
+              headers: { "content-type": "application/json", authorization: `Bearer ${secret}`, ...localeRequestHeaders("en") },
               body: JSON.stringify({ action: "toys-for-tots", enabled: toysEnabled }),
             });
             const data = (await response.json()) as { error?: string };
@@ -178,7 +181,7 @@ export default function AdminPage() {
           onClick={async () => {
             const response = await fetch("/api/admin/leaderboard", {
               method: "POST",
-              headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
+              headers: { "content-type": "application/json", authorization: `Bearer ${secret}`, ...localeRequestHeaders("en") },
               body: JSON.stringify({ action: "exclude-wallet", wallet: excludeWallet }),
             });
             const data = (await response.json()) as { error?: string };
@@ -192,7 +195,7 @@ export default function AdminPage() {
           onClick={async () => {
             const response = await fetch("/api/admin/leaderboard", {
               method: "POST",
-              headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
+              headers: { "content-type": "application/json", authorization: `Bearer ${secret}`, ...localeRequestHeaders("en") },
               body: JSON.stringify({ action: "include-wallet", wallet: excludeWallet }),
             });
             const data = (await response.json()) as { error?: string };
@@ -208,7 +211,7 @@ export default function AdminPage() {
             const value = excludeGift.trim();
             const response = await fetch("/api/admin/leaderboard", {
               method: "POST",
-              headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
+              headers: { "content-type": "application/json", authorization: `Bearer ${secret}`, ...localeRequestHeaders("en") },
               body: JSON.stringify(
                 value.startsWith("pay_") ? { action: "exclude-gift", giftId: value } : { action: "exclude-gift", signature: value },
               ),
@@ -225,7 +228,7 @@ export default function AdminPage() {
             const value = excludeGift.trim();
             const response = await fetch("/api/admin/leaderboard", {
               method: "POST",
-              headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
+              headers: { "content-type": "application/json", authorization: `Bearer ${secret}`, ...localeRequestHeaders("en") },
               body: JSON.stringify(
                 value.startsWith("pay_") ? { action: "include-gift", giftId: value } : { action: "include-gift", signature: value },
               ),

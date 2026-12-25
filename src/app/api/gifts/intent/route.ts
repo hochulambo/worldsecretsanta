@@ -1,5 +1,6 @@
 import { requireWallet } from "@/lib/api-auth";
-import { MAX_WISH_LAMPORTS, MIN_GIFT_LAMPORTS } from "@/lib/config";
+import { MIN_GIFT_LAMPORTS, solFromLamports } from "@/lib/config";
+import { PERSONAL_LAMPORTS_GUARD } from "@/lib/lamports";
 import { assertSameOriginWrite, error, json } from "@/lib/http";
 import { rateLimit } from "@/lib/rate-limit";
 import { parseCountry, parseSolAmount } from "@/lib/sanitize";
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const wishId = typeof body?.wishId === "string" ? body.wishId : "";
   if (!wishId) return error("Choose a wish to gift.", 400, request);
-  const amount = parseSolAmount(body?.amountSol, 1, MAX_WISH_LAMPORTS);
+  const amount = parseSolAmount(body?.amountSol, 1, PERSONAL_LAMPORTS_GUARD, { plainCeiling: true });
   if ("error" in amount) return error(amount.error, 400, request);
   const intent = await createGiftIntent({
     wishId,
@@ -32,8 +33,8 @@ export async function POST(request: Request) {
   if ("error" in intent) return error(intent.error, intent.status, request);
   return json({
     ...intent,
-    amountSol: amount.lamports / 1_000_000_000,
+    amountSol: solFromLamports(amount.lamports),
     irreversible: true,
-    minGiftSol: MIN_GIFT_LAMPORTS / 1_000_000_000,
+    minGiftSol: solFromLamports(MIN_GIFT_LAMPORTS),
   });
 }

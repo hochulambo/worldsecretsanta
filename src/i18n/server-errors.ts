@@ -2,7 +2,7 @@ import { en, type MessageKey } from "./en";
 import type { Locale } from "./locales";
 import { t } from "./translate";
 
-const EXACT = new Map<string, MessageKey>();
+const EXACT = new Map<string, MessageKey>([["Enter a smaller amount.", "error.amountTooLarge"]]);
 for (const [key, value] of Object.entries(en)) {
   if (key.startsWith("error.") || key.startsWith("reason.")) {
     EXACT.set(value, key as MessageKey);

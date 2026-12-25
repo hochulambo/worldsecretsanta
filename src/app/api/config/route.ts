@@ -4,7 +4,6 @@ import { t } from "@/i18n/translate";
 import {
   FREE_WISH_QUOTA,
   MAX_CHARITY_DONATION_SOL,
-  MAX_WISH_SOL,
   MIN_GIFT_SOL,
   MIN_WISH_SOL,
   publicRpcFallback,
@@ -31,7 +30,6 @@ export async function GET(request: Request) {
     freeWishesLeft: await freeWishesLeft(),
     minGiftSol: MIN_GIFT_SOL,
     minWishSol: MIN_WISH_SOL,
-    maxWishSol: MAX_WISH_SOL,
     maxCharityDonationSol: MAX_CHARITY_DONATION_SOL,
     toysForTotsEnabled: await toysForTotsOnSiteEnabled(),
     tipsEnabled: projectTipWallet() !== null && !projectFeeEnabled(),

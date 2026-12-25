@@ -331,7 +331,7 @@ describe("project fee", () => {
     const wish = await getWish(opened.wishId);
     expect(Number(wish?.funded_lamports)).toBe(10_000_000);
     expect(wish?.status).toBe("open");
-    expect(await projectFeeCollectedLamports()).toBe(before + 500_000);
+    expect(Number(await projectFeeCollectedLamports())).toBe(Number(before) + 500_000);
 
     const secondGiver = wallet();
     const second = await createGiftIntent({
@@ -350,7 +350,7 @@ describe("project fee", () => {
     const granted = await getWish(opened.wishId);
     expect(Number(granted?.funded_lamports)).toBe(40_000_000);
     expect(granted?.status).toBe("granted");
-    expect(await projectFeeCollectedLamports()).toBe(before + 2_000_000);
+    expect(Number(await projectFeeCollectedLamports())).toBe(Number(before) + 2_000_000);
   });
 
   it("skips a fee that cannot land on an emptied wallet and still keeps a fee that can", async () => {
@@ -480,7 +480,7 @@ describe("project fee", () => {
     );
     expect(gifts[0]?.count).toBe(1);
     expect(fees[0]?.count).toBe(1);
-    expect(await projectFeeCollectedLamports()).toBe(before + opened.intent.feeLamports);
+    expect(Number(await projectFeeCollectedLamports())).toBe(Number(before) + opened.intent.feeLamports);
     const wish = await getWish(opened.wishId);
     expect(Number(wish?.funded_lamports)).toBe(opened.intent.lamports);
   });
